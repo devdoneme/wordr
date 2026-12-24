@@ -5,6 +5,7 @@ pub mod bots;
 pub mod comments;
 pub mod scripts;
 pub mod dialect;
+pub mod i18n;
 pub mod security;
 pub mod seo;
 pub mod layout;

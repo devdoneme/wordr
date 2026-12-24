@@ -4,7 +4,7 @@ use minijinja::context;
 
 use super::{back, page};
 use crate::http::handlers::auth::require;
-use crate::wordr::{admin_color, admin_path, options, time};
+use crate::wordr::{admin_color, admin_path, i18n, options, time};
 
 pub async fn edit(session: Session) -> laravel::Result<Html> {
     let me = require(&session, "manage_options").await?;
@@ -17,6 +17,8 @@ pub async fn edit(session: Session) -> laravel::Result<Html> {
         timezone_string => time::zone_name().await?,
         now => time::local_now().await?,
         admin_path => admin_path::current().await?,
+        languages => minijinja::Value::from_serialize(i18n::LANGUAGES),
+        language => i18n::current().await?,
         schemes => minijinja::Value::from_serialize(admin_color::SCHEMES),
         color_scheme => scheme,
         side_color => side,
@@ -34,6 +36,7 @@ pub struct SettingsForm {
     posts_per_page: Option<u32>,
     timezone_string: Option<String>,
     admin_path: Option<String>,
+    language: Option<String>,
     color_scheme: Option<String>,
     side_color: Option<String>,
     accent_color: Option<String>,
@@ -49,6 +52,10 @@ pub async fn update(session: Session, request: Request) -> laravel::Result<Redir
     options::set("blogdescription", &input.blogdescription.unwrap_or_default()).await?;
     options::set("home", input.home.unwrap_or_default().trim_end_matches('/')).await?;
     options::set("posts_per_page", &per_page).await?;
+
+    if let Some(language) = input.language.filter(|chosen| i18n::LANGUAGES.iter().any(|(code, _)| code == chosen)) {
+        options::set("WORDRLANG", &language).await?;
+    }
 
     let zone = input.timezone_string.unwrap_or_else(|| "UTC".to_owned());
 

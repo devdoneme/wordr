@@ -11,7 +11,7 @@ use crate::wordr::{mail, options, security};
 const LIFETIME: i64 = 86_400;
 
 pub async fn lost(session: Session) -> laravel::Result<Html> {
-    admin::recovery_page(&session, "lost", None, "", "")
+    admin::recovery_page(&session, "lost", None, "", "").await
 }
 
 #[laravel::input]
@@ -42,7 +42,7 @@ pub async fn send(session: Session, request: Request) -> laravel::Result<Html> {
     }
 
     // The same answer either way, so accounts cannot be discovered.
-    admin::recovery_page(&session, "lost", Some("If that account exists, we have emailed it a link."), "", "")
+    admin::recovery_page(&session, "lost", Some("If that account exists, we have emailed it a link."), "", "").await
 }
 
 async fn user_for(login: &str, key: &str) -> laravel::Result<Option<User>> {
@@ -71,10 +71,10 @@ pub async fn form(session: Session, Query(query): Query<ResetQuery>) -> laravel:
     let (login, key) = (query.login.unwrap_or_default(), query.key.unwrap_or_default());
 
     if user_for(&login, &key).await?.is_none() {
-        return Ok(admin::recovery_page(&session, "lost", Some("That link is invalid or has expired."), "", "")?.into_response());
+        return Ok(admin::recovery_page(&session, "lost", Some("That link is invalid or has expired."), "", "").await?.into_response());
     }
 
-    Ok(admin::recovery_page(&session, "reset", None, &login, &key)?.into_response())
+    Ok(admin::recovery_page(&session, "reset", None, &login, &key).await?.into_response())
 }
 
 #[laravel::input]
@@ -90,14 +90,14 @@ pub async fn reset(session: Session, request: Request) -> laravel::Result<Respon
     let password = input.pwd.unwrap_or_default();
 
     let Some(user) = user_for(&login, &key).await? else {
-        return Ok(admin::recovery_page(&session, "lost", Some("That link is invalid or has expired."), "", "")?.into_response());
+        return Ok(admin::recovery_page(&session, "lost", Some("That link is invalid or has expired."), "", "").await?.into_response());
     };
 
     let shortest = security::password_min().await?;
 
     if password.chars().count() < shortest {
         let message = format!("Use at least {shortest} characters.");
-        return Ok(admin::recovery_page(&session, "reset", Some(&message), &login, &key)?.into_response());
+        return Ok(admin::recovery_page(&session, "reset", Some(&message), &login, &key).await?.into_response());
     }
 
     users::set_password(user.id, &password).await?;

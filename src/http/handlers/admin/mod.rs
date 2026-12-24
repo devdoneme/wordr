@@ -25,7 +25,7 @@ use super::auth::require;
 use crate::plugins::Extensions;
 use crate::themes::Theme;
 use crate::wordr::posts::{self as wordr_posts, Filter};
-use crate::wordr::site;
+use crate::wordr::{i18n, site};
 use crate::wordr::types::Registry;
 use crate::wordr::users::User;
 
@@ -42,11 +42,15 @@ const TEMPLATES: [(&str, &str); 25] = templates!(
     "site-editor.html", "admin.css", "customize.html", "seo.html", "security.html", "analytics.html", "scripts.html"
 );
 
-fn render(name: &str, data: Value) -> laravel::Result<Html> {
+fn render(language: &str, name: &str, data: Value) -> laravel::Result<Html> {
     let mut environment = Environment::new();
 
     for (template, source) in TEMPLATES {
-        environment.add_template(template, source).map_err(std::io::Error::other)?;
+        let source = match template.ends_with(".html") {
+            true => i18n::template(language, source),
+            false => source.to_owned(),
+        };
+        environment.add_template_owned(template, source).map_err(std::io::Error::other)?;
     }
 
     let html = environment
@@ -69,8 +73,10 @@ pub async fn registry() -> laravel::Result<Registry> {
 /// Renders an admin screen inside the shared layout.
 async fn page(name: &str, session: &Session, me: &User, data: Value) -> laravel::Result<Html> {
     let registry = registry().await?;
+    let language = i18n::current().await?;
 
     render(
+        language,
         name,
         context! {
             me => Value::from_serialize(me),
@@ -83,19 +89,26 @@ async fn page(name: &str, session: &Session, me: &User, data: Value) -> laravel:
             can_edit => me.can("edit_posts"),
             custom_types => Value::from_serialize(registry.custom_types().collect::<Vec<_>>()),
             csrf_token => session.token(),
-            notice => session.get::<String>("notice"),
+            notice => session.get::<String>("notice").map(|notice| i18n::text(language, &notice).to_owned()),
             palette => crate::wordr::admin_color::css().await?,
+            html_lang => i18n::html_lang(language),
             ..data
         },
     )
 }
 
-pub fn login_page(session: &Session, error: Option<&str>) -> laravel::Result<Html> {
-    render("login.html", context! { error, csrf_token => session.token() })
+pub async fn login_page(session: &Session, error: Option<&str>) -> laravel::Result<Html> {
+    let language = i18n::current().await?;
+    let error = error.map(|error| i18n::text(language, error));
+
+    render(language, "login.html", context! { error, csrf_token => session.token() })
 }
 
-pub fn recovery_page(session: &Session, step: &str, message: Option<&str>, login: &str, key: &str) -> laravel::Result<Html> {
-    render("recovery.html", context! { step, message, login, key, csrf_token => session.token() })
+pub async fn recovery_page(session: &Session, step: &str, message: Option<&str>, login: &str, key: &str) -> laravel::Result<Html> {
+    let language = i18n::current().await?;
+    let message = message.map(|message| i18n::text(language, message));
+
+    render(language, "recovery.html", context! { step, message, login, key, csrf_token => session.token() })
 }
 
 fn back(session: &Session, path: &str, notice: &str) -> Redirect {

@@ -53,7 +53,7 @@ pub fn sign_in(session: &Session, user: &User) -> laravel::Result<()> {
 }
 
 pub async fn create(session: Session) -> laravel::Result<Html> {
-    admin::login_page(&session, None)
+    admin::login_page(&session, None).await
 }
 
 #[laravel::input]
@@ -68,7 +68,7 @@ pub async fn store(session: Session, request: Request) -> laravel::Result<Respon
     let user = security::sign_in(Some(request.ip()), input.log.as_deref().unwrap_or_default(), &password).await?;
 
     let Some(user) = user else {
-        return Ok(admin::login_page(&session, Some("Unknown username or wrong password."))?.into_response());
+        return Ok(admin::login_page(&session, Some("Unknown username or wrong password.")).await?.into_response());
     };
 
     sign_in(&session, &user)?;

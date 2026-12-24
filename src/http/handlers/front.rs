@@ -16,7 +16,7 @@ use crate::wordr::terms::{self, Term};
 use crate::wordr::users::{self, User};
 use crate::wordr::media::{self, Attachment};
 use crate::wordr::types::Registry;
-use crate::wordr::{scripts, analytics, security, customize, seo, layout, comments, cron, format, mail, oembed, menus, meta, options, widgets};
+use crate::wordr::{i18n, scripts, analytics, security, customize, seo, layout, comments, cron, format, mail, oembed, menus, meta, options, widgets};
 
 #[derive(Serialize)]
 struct PostView {
@@ -226,7 +226,7 @@ impl Site {
             site => context! {
                 name => options::get_or("blogname", "WordR").await?,
                 description => options::get_or("blogdescription", "").await?,
-                language => options::get_or("WORDRLANG", "en").await?,
+                language => i18n::html_lang(i18n::current().await?),
             },
             theme_url => format!("/wordr-content/themes/{}", self.theme.slug),
             title => page.title,

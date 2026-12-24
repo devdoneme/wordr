@@ -6,6 +6,7 @@
   <label>Site title<input class="wide" name="blogname" value="{{ blogname }}"></label>
   <label>Tagline<input class="wide" name="blogdescription" value="{{ blogdescription }}"></label>
   <label>Site address (URL)<input class="wide" name="home" value="{{ home }}"></label>
+  <label>Language<select name="language">{% for l in languages %}<option value="{{ l[0] }}" {% if l[0] == language %}selected{% endif %}>{{ l[1] }}</option>{% endfor %}</select><span class="hint">The admin and the theme's own text. What you write is not translated.</span></label>
   <label>Posts per page<input type="number" name="posts_per_page" min="1" max="100" value="{{ posts_per_page }}"></label>
   <label>Time zone<input class="wide" name="timezone_string" value="{{ timezone_string }}"><span class="hint">For example Asia/Ho_Chi_Minh. Local time: {{ now }}</span></label>
   <label>Admin address<input class="wide" name="admin_path" value="{{ admin_path }}" pattern="[a-z0-9_\-]{3,40}"><span class="hint">The admin is at /{{ admin_path }}. Bookmark it: the old address stops working. Forgot it? Run <code>wordr admin-path</code> on the server.</span></label>

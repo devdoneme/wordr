@@ -529,3 +529,25 @@ async fn scripts_are_added_and_crawlers_blocked(app: Application) {
     app.get("/robots.txt").header("user-agent", "GPTBot").await.assert_ok().assert_see("User-agent: GPTBot");
     app.get("/wordr-login").header("user-agent", "GPTBot").await.assert_ok();
 }
+
+#[laravel::test]
+async fn the_site_and_admin_speak_vietnamese(app: Application) {
+    install(&app).await;
+    let admin = login(&app, "admin").await;
+
+    app.post("/wordr-admin/settings")
+        .with_cookies_from(&admin)
+        .form([("blogname", "Posts"), ("language", "vi")])
+        .await
+        .assert_redirect();
+
+    app.get("/wordr-admin")
+        .with_cookies_from(&admin)
+        .await
+        .assert_see("<html lang=\"vi\">")
+        .assert_see("Bảng điều khiển")
+        .assert_see("Đăng xuất");
+    app.get("/wordr-login").await.assert_see("Quên mật khẩu?");
+    // What people write stays as written, even when the catalogue has the word.
+    app.get("/").await.assert_see("lang=\"vi\"").assert_see("Posts").assert_see("Chạy bằng WordR");
+}

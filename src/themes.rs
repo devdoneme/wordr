@@ -10,7 +10,7 @@ use minijinja::{Environment, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::plugins::Extensions;
-use crate::wordr::{content_dir, options};
+use crate::wordr::{content_dir, options, i18n};
 
 pub const DEFAULT: &str = "default";
 
@@ -92,6 +92,8 @@ pub struct Theme {
     pub slug: String,
     /// Templates used instead of the files, for previews.
     pub overrides: BTreeMap<String, String>,
+    /// The language of the theme's own text.
+    language: &'static str,
     dirs: Vec<PathBuf>,
 }
 
@@ -99,7 +101,10 @@ impl Theme {
     pub async fn active() -> laravel::Result<Self> {
         let slug = options::get_or("wordr_theme", DEFAULT).await?;
 
-        Ok(Self::named(if content_dir::is_slug(&slug) { &slug } else { DEFAULT }))
+        let mut theme = Self::named(if content_dir::is_slug(&slug) { &slug } else { DEFAULT });
+        theme.language = i18n::current().await?;
+
+        Ok(theme)
     }
 
     pub fn named(slug: &str) -> Self {
@@ -112,6 +117,7 @@ impl Theme {
         Self {
             slug: slug.to_owned(),
             overrides: BTreeMap::new(),
+            language: "en_US",
             dirs,
         }
     }
@@ -139,7 +145,10 @@ impl Theme {
         let dirs = self.dirs.clone();
 
         let overrides = self.overrides.clone();
-        environment.set_loader(move |name| Ok(overrides.get(name).cloned().or_else(|| load(&dirs, name))));
+        let language = self.language;
+        environment.set_loader(move |name| {
+            Ok(overrides.get(name).cloned().or_else(|| load(&dirs, name).map(|source| i18n::template(language, &source))))
+        });
 
         let actions = extensions.clone();
         environment.add_function("do_action", move |name: &str| {
