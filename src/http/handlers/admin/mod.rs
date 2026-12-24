@@ -7,6 +7,7 @@ pub mod media;
 pub mod menus;
 pub mod network;
 pub mod posts;
+pub mod scripts;
 pub mod security;
 pub mod seo;
 pub mod settings;
@@ -34,11 +35,11 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str); 24] = templates!(
+const TEMPLATES: [(&str, &str); 25] = templates!(
     "layout.html", "login.html", "recovery.html", "dashboard.html", "posts.html", "edit.html", "terms.html",
     "comments.html", "media.html", "users.html", "themes.html", "plugins.html", "settings.html",
     "menus.html", "widgets.html", "network.html", "media-edit.html", "theme-editor.html",
-    "site-editor.html", "admin.css", "customize.html", "seo.html", "security.html", "analytics.html"
+    "site-editor.html", "admin.css", "customize.html", "seo.html", "security.html", "analytics.html", "scripts.html"
 );
 
 fn render(name: &str, data: Value) -> laravel::Result<Html> {
@@ -75,6 +76,7 @@ async fn page(name: &str, session: &Session, me: &User, data: Value) -> laravel:
             me => Value::from_serialize(me),
             role => me.role(),
             is_admin => me.can("manage_options"),
+            can_script => me.can("manage_options") && me.can("unfiltered_html"),
             is_network_admin => site::multisite() && me.can("manage_network"),
             can_moderate => me.can("moderate_comments"),
             can_upload => me.can("upload_files"),

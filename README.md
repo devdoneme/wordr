@@ -30,6 +30,9 @@ To get the `wordr` command: `cargo install --path .`, `create-theme` and `create
 - **Analytics**: views and visitors counted on the server, without cookies or stored addresses. Signed-in
   people, bots and Do Not Track are left out. Kept for a year.
 
+- **Scripts**: a GA4 measurement ID, and code for the head, the start and the end of the body.
+- **Crawlers** (under Security): block AI training bots or any user agent, in robots.txt and with 403.
+
 An existing installation needs `wordr migrate` once, for the analytics table.
 
 ## Customize the theme

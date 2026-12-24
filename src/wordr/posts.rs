@@ -166,7 +166,7 @@ pub async fn insert(draft: &Draft<'_>) -> laravel::Result<i64> {
     let (now, now_gmt) = (super::time::local_now().await?, super::now());
     let (date, date_gmt) = draft.date.clone().unwrap_or_else(|| (now.clone(), now_gmt.clone()));
 
-    Ok(crate::wordr::sql(
+    crate::wordr::sql(
         "INSERT INTO wordr_posts (post_author, post_date, post_date_gmt, post_content, post_title, post_excerpt, \
          post_status, comment_status, post_name, to_ping, pinged, post_modified, post_modified_gmt, \
          post_content_filtered, post_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?, '', ?)",
@@ -184,7 +184,7 @@ pub async fn insert(draft: &Draft<'_>) -> laravel::Result<i64> {
     .bind(now_gmt)
     .bind(post_type)
     .new_id()
-    .await?)
+    .await
 }
 
 /// Saves the post, keeping the previous version as a revision.
@@ -383,7 +383,7 @@ pub struct Details {
 }
 
 pub async fn details(id: i64) -> laravel::Result<Details> {
-    Ok(crate::wordr::sql(
+    crate::wordr::sql(
         "SELECT guid, ping_status, CAST(post_parent AS SIGNED) AS parent, CAST(menu_order AS SIGNED) AS menu_order, \
          CAST(post_modified_gmt AS CHAR) AS modified_gmt FROM wordr_posts WHERE ID = ?",
     )?
@@ -458,7 +458,7 @@ pub async fn autosave(post_id: i64, author: i64, title: &str, content: &str, exc
     .bind(&now_gmt)
     .bind(post_id)
     .new_id()
-    .await?)
+    .await
 }
 
 /// The filters of a collection request. Empty fields do not filter.

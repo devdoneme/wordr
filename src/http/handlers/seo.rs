@@ -40,7 +40,11 @@ pub async fn robots() -> laravel::Result<Response> {
         "User-agent: *\nDisallow: /\n".to_owned()
     } else {
         let home = options::get_or("home", "").await?;
-        format!("User-agent: *\nDisallow:\nSitemap: {}/sitemap.xml\n", home.trim_end_matches('/'))
+        format!(
+            "User-agent: *\nDisallow:\n{}\nSitemap: {}/sitemap.xml\n",
+            crate::wordr::bots::robots_rules().await?,
+            home.trim_end_matches('/'),
+        )
     };
 
     Ok(text.into_response().with_header("content-type", "text/plain; charset=utf-8"))

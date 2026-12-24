@@ -67,6 +67,8 @@ pub fn routes(route: &mut Router) {
         route.post("/theme-editor", admin::editor::update);
         route.get("/analytics", admin::analytics::index);
         route.post("/analytics", admin::analytics::update);
+        route.get("/scripts", admin::scripts::edit);
+        route.post("/scripts", admin::scripts::update);
         route.get("/security", admin::security::index);
         route.post("/security", admin::security::update);
         route.get("/seo", admin::seo::index);

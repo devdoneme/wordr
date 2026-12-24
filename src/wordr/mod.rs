@@ -1,7 +1,9 @@
 pub mod admin_color;
 pub mod admin_path;
 pub mod analytics;
+pub mod bots;
 pub mod comments;
+pub mod scripts;
 pub mod dialect;
 pub mod security;
 pub mod seo;

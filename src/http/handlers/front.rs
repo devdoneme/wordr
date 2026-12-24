@@ -16,7 +16,7 @@ use crate::wordr::terms::{self, Term};
 use crate::wordr::users::{self, User};
 use crate::wordr::media::{self, Attachment};
 use crate::wordr::types::Registry;
-use crate::wordr::{analytics, security, customize, seo, layout, comments, cron, format, mail, oembed, menus, meta, options, widgets};
+use crate::wordr::{scripts, analytics, security, customize, seo, layout, comments, cron, format, mail, oembed, menus, meta, options, widgets};
 
 #[derive(Serialize)]
 struct PostView {
@@ -216,6 +216,11 @@ impl Site {
             Some(head) => seo::head(head).await?,
             None => String::new(),
         };
+        // Previews in the editors run no third-party code.
+        let code = match (&page.custom, &page.styles) {
+            (None, None) => scripts::load().await?,
+            _ => scripts::Scripts { head: String::new(), body: String::new(), footer: String::new() },
+        };
         let data = context! {
             custom => Value::from_serialize(&custom),
             site => context! {
@@ -239,14 +244,15 @@ impl Site {
             notice => self.session.get::<String>("notice"),
             csrf_token => self.session.token(),
             user => Value::from_serialize(&self.user),
-            wordr_head => Value::from_safe_string(search + self.head(page.styles.as_deref()).as_str() + customized.as_str()),
-            wordr_footer => Value::from_safe_string(self.extensions.run_action("wordr_footer", None)),
+            wordr_head => Value::from_safe_string(search + self.head(page.styles.as_deref()).as_str() + customized.as_str() + code.head.as_str()),
+            wordr_footer => Value::from_safe_string(self.extensions.run_action("wordr_footer", None) + code.footer.as_str()),
         };
-        let html = self
+        let mut html = self
             .theme
             .render(&page.templates, data, &self.extensions)
             .map_err(|error| std::io::Error::other(format!("theme {}: {error:#}", self.theme.slug)))?;
 
+        scripts::after_body_tag(&mut html, &code.body);
         self.extensions.finish().await?;
 
         if self.user.is_none() && page.counted {

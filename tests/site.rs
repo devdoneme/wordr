@@ -499,3 +499,33 @@ async fn visits_are_counted_without_bots_or_editors(app: Application) {
         .assert_see("mobile")
         .assert_see("hello-world");
 }
+
+#[laravel::test]
+async fn scripts_are_added_and_crawlers_blocked(app: Application) {
+    install(&app).await;
+    let admin = login(&app, "admin").await;
+
+    app.post("/wordr-admin/scripts")
+        .with_cookies_from(&admin)
+        .form([("ga4", "g-abc123"), ("head", "<meta name=\"x\">"), ("body", "<!--top-->"), ("footer", "<!--end-->")])
+        .await
+        .assert_redirect_to("/wordr-admin/scripts");
+    app.get("/")
+        .await
+        .assert_see("gtag('config','G-ABC123')")
+        .assert_see("<meta name=\"x\">")
+        .assert_see("<!--top-->")
+        .assert_see("<!--end-->");
+    app.get("/wordr-admin/scripts").await.assert_redirect_to("/wordr-login");
+
+    app.post("/wordr-admin/security")
+        .with_cookies_from(&admin)
+        .form([("block_ai", "1"), ("blocked_bots", "AhrefsBot\nmozilla")])
+        .await
+        .assert_redirect();
+    app.get("/").header("user-agent", "Mozilla/5.0 (compatible; GPTBot/1.0)").await.assert_status(403);
+    app.get("/").header("user-agent", "AhrefsBot/7.0").await.assert_status(403);
+    app.get("/").header("user-agent", "Mozilla/5.0 Safari").await.assert_ok();
+    app.get("/robots.txt").header("user-agent", "GPTBot").await.assert_ok().assert_see("User-agent: GPTBot");
+    app.get("/wordr-login").header("user-agent", "GPTBot").await.assert_ok();
+}

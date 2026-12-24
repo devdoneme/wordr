@@ -6,7 +6,7 @@ use minijinja::{Value, context};
 
 use super::{back, page};
 use crate::http::handlers::auth::require;
-use crate::wordr::{admin_path, options, security, users};
+use crate::wordr::{admin_path, bots, options, security, users};
 
 pub async fn index(session: Session) -> laravel::Result<Html> {
     let me = require(&session, "manage_options").await?;
@@ -23,6 +23,9 @@ pub async fn index(session: Session) -> laravel::Result<Html> {
     ];
     let data = context! {
         settings => Value::from_serialize(&settings),
+        block_ai => options::get_or("security_block_ai", "0").await? == "1",
+        blocked_bots => options::get_or("security_blocked_bots", "").await?,
+        ai_bots => bots::AI.join(", "),
         checks => checks.iter().map(|(ok, good, bad)| context! { ok => *ok, message => if *ok { good } else { bad } }).collect::<Vec<_>>(),
     };
 
@@ -38,6 +41,8 @@ pub struct SecurityForm {
     hide_users: Option<String>,
     lock_files: Option<String>,
     hsts: Option<String>,
+    block_ai: Option<String>,
+    blocked_bots: Option<String>,
 }
 
 pub async fn update(session: Session, request: Request) -> laravel::Result<Redirect> {
@@ -54,6 +59,8 @@ pub async fn update(session: Session, request: Request) -> laravel::Result<Redir
     options::set("security_hide_users", flag(&input.hide_users)).await?;
     options::set("security_lock_files", flag(&input.lock_files)).await?;
     options::set("security_hsts", flag(&input.hsts)).await?;
+    options::set("security_block_ai", flag(&input.block_ai)).await?;
+    options::set("security_blocked_bots", &bots::parse(&input.blocked_bots.unwrap_or_default()).join("\n")).await?;
 
     Ok(back(&session, "/wordr-admin/security", "Security settings saved."))
 }

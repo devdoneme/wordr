@@ -1,0 +1,13 @@
+{% extends "layout.html" %}
+{% block title %}Scripts{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Header &amp; footer scripts</h1><p>Added to every public page. Only paste code you trust: it runs in your visitors' browsers.</p></div></header>
+<form class="card narrow stack" method="post" action="/wordr-admin/scripts">
+  <input type="hidden" name="_token" value="{{ csrf_token }}">
+  <label>Google Analytics 4 measurement ID<input class="wide" name="ga4" value="{{ ga4 }}" placeholder="G-XXXXXXXXXX"><span class="hint">The GA4 snippet is added for you.</span></label>
+  <label>Inside &lt;head&gt;<textarea class="wide code" name="head" rows="6" spellcheck="false">{{ head }}</textarea></label>
+  <label>Right after &lt;body&gt;<textarea class="wide code" name="body" rows="4" spellcheck="false">{{ body }}</textarea><span class="hint">For example the Tag Manager noscript part.</span></label>
+  <label>Before &lt;/body&gt;<textarea class="wide code" name="footer" rows="6" spellcheck="false">{{ footer }}</textarea></label>
+  <button>Save changes</button>
+</form>
+{% endblock %}

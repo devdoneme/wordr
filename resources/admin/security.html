@@ -14,6 +14,10 @@
   <label class="check"><input type="checkbox" name="lock_files" value="1" {% if settings.lock_files %}checked{% endif %}> Forbid editing, installing and deleting themes and plugins from the web</label>
   <label class="check"><input type="checkbox" name="hsts" value="1" {% if settings.hsts %}checked{% endif %}> Tell browsers to use HTTPS only (HSTS)</label>
   <span class="hint">Turn HSTS on only when HTTPS works: browsers remember it for a year.</span>
+  <h2>Crawlers</h2>
+  <label class="check"><input type="checkbox" name="block_ai" value="1" {% if block_ai %}checked{% endif %}> Block AI training crawlers</label>
+  <span class="hint">{{ ai_bots }}</span>
+  <label>Other crawlers to block, one user-agent name per line<textarea class="wide code" name="blocked_bots" rows="5" placeholder="AhrefsBot">{{ blocked_bots }}</textarea><span class="hint">They are listed in robots.txt and refused with 403. A crawler that lies about its name gets through.</span></label>
   <button>Save changes</button>
 </form>
 {% endblock %}

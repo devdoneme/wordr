@@ -6,7 +6,7 @@ use std::net::IpAddr;
 use laravel::http::{IntoResponse, Method, Next, StatusCode, middleware};
 use laravel::prelude::*;
 
-use super::options;
+use super::{bots, options};
 use super::users::{self, User};
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -109,6 +109,14 @@ pub async fn guard(request: Request, next: Next) -> laravel::Result<Response> {
     }
     if changes_files(request.method(), &path) && files_locked().await? {
         return Ok((StatusCode::FORBIDDEN, "Changing code from the web is turned off under Security.").into_response());
+    }
+
+    // The sign-in and admin stay open, and robots.txt must be readable to be obeyed.
+    let public = !path.starts_with("/wordr-admin") && !path.starts_with("/wordr-login") && path != "/robots.txt";
+    let agent = request.headers().get("user-agent").and_then(|value| value.to_str().ok()).unwrap_or_default();
+
+    if public && bots::matches(agent, &bots::blocked().await?) {
+        return Ok((StatusCode::FORBIDDEN, "This crawler is not allowed.").into_response());
     }
 
     let hsts = flag("security_hsts", false).await?;
