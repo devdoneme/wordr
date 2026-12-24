@@ -1,5 +1,6 @@
 //! Creating the network and its sites.
 
+use crate::wordr::NewId;
 use laravel::db;
 
 use super::{options, schema, site, terms, users};
@@ -37,7 +38,7 @@ pub async fn init(domain: &str) -> laravel::Result<()> {
 
     if count == 0 {
         let now = super::now();
-        crate::wordr::sql("INSERT INTO wordr_blogs (blog_id, site_id, domain, path, registered, last_updated) VALUES (1, 1, ?, '/', ?, ?)")?
+        crate::wordr::sql("INSERT INTO wordr_blogs (site_id, domain, path, registered, last_updated) VALUES (1, ?, '/', ?, ?)")?
             .bind(domain)
             .bind(&now)
             .bind(&now)
@@ -95,10 +96,8 @@ pub async fn create_site(domain: &str, folder: &str, title: &str, owner: i64) ->
         .bind(&path)
         .bind(&now)
         .bind(&now)
-        .insert()
-        .await?
-        .last_insert_id()?
-        .unwrap_or_default();
+        .new_id()
+    .await?;
     let title = if title.trim().is_empty() { domain.clone() } else { title.trim().to_owned() };
     let main_home = site::scope(1, options::get_or("home", "")).await?;
     let scheme = main_home.split_once("://").map_or("http", |(scheme, _)| scheme).to_owned();

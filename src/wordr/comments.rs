@@ -1,3 +1,4 @@
+use crate::wordr::NewId;
 use laravel::db;
 use serde::Serialize;
 
@@ -62,10 +63,8 @@ pub async fn insert(comment: &NewComment<'_>) -> laravel::Result<i64> {
     let id = crate::wordr::sql("INSERT INTO wordr_comments (comment_post_ID, comment_author, comment_author_email, comment_date, \
          comment_date_gmt, comment_content, comment_approved, user_id) \
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)")?.bind(post_id).bind(author).bind(email).bind(&now).bind(&now_gmt).bind(content).bind(approved).bind(user_id)
-    .insert()
-    .await?
-    .last_insert_id()?
-    .unwrap_or_default();
+    .new_id()
+    .await?;
 
     if user_id > 0 {
         let url = super::users::url(user_id).await?;

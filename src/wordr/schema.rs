@@ -24,7 +24,7 @@ macro_rules! create_tables {
                 t.string("user_nicename").length(50);
                 t.string("user_email").length(100);
                 t.string("user_url").length(100).default("");
-                t.date_time("user_registered");
+                t.date_time("user_registered").precision(0);
                 t.string("user_activation_key").default("");
                 t.integer("user_status").default(0);
                 t.string("display_name").length(250);
@@ -56,8 +56,8 @@ macro_rules! create_tables {
             .create(&table("posts"), |t| {
                 t.big_increments("ID");
                 t.big_integer("post_author").default(0);
-                t.date_time("post_date");
-                t.date_time("post_date_gmt");
+                t.date_time("post_date").precision(0);
+                t.date_time("post_date_gmt").precision(0);
                 t.long_text("post_content");
                 t.text("post_title");
                 t.text("post_excerpt");
@@ -68,8 +68,8 @@ macro_rules! create_tables {
                 t.string("post_name").length(200).default("");
                 t.text("to_ping");
                 t.text("pinged");
-                t.date_time("post_modified");
-                t.date_time("post_modified_gmt");
+                t.date_time("post_modified").precision(0);
+                t.date_time("post_modified_gmt").precision(0);
                 t.long_text("post_content_filtered");
                 t.big_integer("post_parent").default(0);
                 t.string("guid").default("");
@@ -129,8 +129,8 @@ macro_rules! create_tables {
                 t.string("comment_author_email").length(100).default("");
                 t.string("comment_author_url").length(200).default("");
                 t.string("comment_author_IP").length(100).default("");
-                t.date_time("comment_date");
-                t.date_time("comment_date_gmt");
+                t.date_time("comment_date").precision(0);
+                t.date_time("comment_date_gmt").precision(0);
                 t.text("comment_content");
                 t.integer("comment_karma").default(0);
                 t.string("comment_approved").length(20).default("1");

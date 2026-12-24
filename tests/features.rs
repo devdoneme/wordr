@@ -124,7 +124,7 @@ async fn edits_keep_revisions_custom_fields_and_schedules(app: Application) {
         ("publish_on", "2020-01-01T07:00"),
     ])
     .await;
-    assert_eq!(value("SELECT post_date_gmt FROM wordr_posts WHERE post_name = 'zoned'").await, "2020-01-01 00:00:00");
+    assert_eq!(value("SELECT CAST(post_date_gmt AS CHAR) FROM wordr_posts WHERE post_name = 'zoned'").await, "2020-01-01 00:00:00");
 }
 
 #[laravel::test]

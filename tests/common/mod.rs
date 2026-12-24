@@ -12,6 +12,10 @@ pub fn content(path: &str) -> std::path::PathBuf {
 }
 
 pub async fn install(app: &Application) {
+    if std::env::var_os("WORDR_TEST_DATABASE_URL").is_some() {
+        app.command("migrate:fresh --force").await.assert_successful();
+    }
+
     app.command(&format!("wordr-install --password {PASSWORD}"))
         .await
         .assert_successful();

@@ -204,12 +204,18 @@ WordR no longer reads a WordPress database as it is. Its tables are named `wordr
 and internal post types, its classes are `wordr-block-*` and its password hashes use its own key, so
 accounts made by WordPress cannot sign in. Moving a site needs a conversion step, which does not exist yet.
 
+## Databases
+
+SQLite (default), MySQL, MariaDB and PostgreSQL. Set the connection and address, then run
+`wordr migrate` and `wordr wordr-install`:
+
 ```ini
-DB_CONNECTION=mariadb          # or mysql, for MySQL 8. They are not interchangeable.
-DATABASE_URL=mariadb://user:password@127.0.0.1:3306/wordr
+DB_CONNECTION=postgres         # sqlite, mysql, mariadb or postgres
+DATABASE_URL=postgres://user:password@127.0.0.1:5432/wordr
 ```
 
-MySQL has not been tested.
+The tests run on a server too, one at a time, rebuilding its tables, so give them an empty database:
+`WORDR_TEST_DATABASE_URL=postgres://... cargo test -- --test-threads=1`. MySQL itself has not been tested.
 
 ## REST API
 

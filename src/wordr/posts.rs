@@ -1,3 +1,4 @@
+use crate::wordr::NewId;
 use laravel::db;
 use serde::Serialize;
 
@@ -182,10 +183,8 @@ pub async fn insert(draft: &Draft<'_>) -> laravel::Result<i64> {
     .bind(now)
     .bind(now_gmt)
     .bind(post_type)
-    .insert()
-    .await?
-    .last_insert_id()?
-    .unwrap_or_default())
+    .new_id()
+    .await?)
 }
 
 /// Saves the post, keeping the previous version as a revision.
@@ -458,10 +457,8 @@ pub async fn autosave(post_id: i64, author: i64, title: &str, content: &str, exc
     .bind(&now)
     .bind(&now_gmt)
     .bind(post_id)
-    .insert()
-    .await?
-    .last_insert_id()?
-    .unwrap_or_default())
+    .new_id()
+    .await?)
 }
 
 /// The filters of a collection request. Empty fields do not filter.

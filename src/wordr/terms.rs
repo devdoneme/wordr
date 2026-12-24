@@ -1,3 +1,4 @@
+use crate::wordr::NewId;
 use laravel::db;
 use serde::Serialize;
 
@@ -59,17 +60,13 @@ pub async fn ensure(taxonomy: &str, name: &str) -> laravel::Result<i64> {
     }
 
     let term_id = crate::wordr::sql("INSERT INTO wordr_terms (name, slug) VALUES (?, ?)")?.bind(name).bind(&slug)
-        .insert()
-        .await?
-        .last_insert_id()?
-        .unwrap_or_default();
+        .new_id()
+    .await?;
 
     Ok(
         crate::wordr::sql("INSERT INTO wordr_term_taxonomy (term_id, taxonomy, description) VALUES (?, ?, '')")?.bind(term_id).bind(taxonomy)
-            .insert()
-            .await?
-            .last_insert_id()?
-            .unwrap_or_default(),
+            .new_id()
+    .await?,
     )
 }
 

@@ -1,5 +1,6 @@
 //! Uploaded files: attachment posts, thumbnails and WordPress's metadata.
 
+use crate::wordr::NewId;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
@@ -166,10 +167,8 @@ pub async fn store(author: i64, client_name: &str, extension: &str, bytes: Vec<u
     .bind(&now_gmt)
     .bind(&url)
     .bind(mime)
-    .insert()
-    .await?
-    .last_insert_id()?
-    .unwrap_or_default();
+    .new_id()
+    .await?;
 
     meta::set(id, "_wordr_attached_file", &relative).await?;
 

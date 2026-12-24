@@ -1,3 +1,4 @@
+use crate::wordr::NewId;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, Mac};
@@ -167,10 +168,8 @@ pub async fn create(login: &str, email: &str, password: &str, role: &str) -> lar
     let now = super::now();
 
     let id = crate::wordr::sql("INSERT INTO wordr_users (user_login, user_pass, user_nicename, user_email, user_registered, display_name) VALUES (?, ?, ?, ?, ?, ?)")?.bind(login).bind(&pass).bind(&nicename).bind(email).bind(&now).bind(login)
-    .insert()
-    .await?
-    .last_insert_id()?
-    .unwrap_or_default();
+    .new_id()
+    .await?;
 
     set_role(id, role).await?;
     set_meta(id, "nickname", login).await?;
