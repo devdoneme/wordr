@@ -383,7 +383,7 @@ pub struct Details {
 }
 
 pub async fn details(id: i64) -> laravel::Result<Details> {
-    crate::wordr::sql(
+    Ok(crate::wordr::sql(
         "SELECT guid, ping_status, CAST(post_parent AS SIGNED) AS parent, CAST(menu_order AS SIGNED) AS menu_order, \
          CAST(post_modified_gmt AS CHAR) AS modified_gmt FROM wordr_posts WHERE ID = ?",
     )?
@@ -442,7 +442,7 @@ pub async fn autosave(post_id: i64, author: i64, title: &str, content: &str, exc
         return Ok(id);
     }
 
-    Ok(crate::wordr::sql(
+    crate::wordr::sql(
         "INSERT INTO wordr_posts (post_author, post_date, post_date_gmt, post_content, post_title, post_excerpt, post_status, \
          post_name, to_ping, pinged, post_modified, post_modified_gmt, post_content_filtered, guid, post_type, post_parent) \
          VALUES (?, ?, ?, ?, ?, ?, 'inherit', ?, '', '', ?, ?, '', '', 'revision', ?)",

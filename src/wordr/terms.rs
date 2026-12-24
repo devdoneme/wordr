@@ -63,11 +63,9 @@ pub async fn ensure(taxonomy: &str, name: &str) -> laravel::Result<i64> {
         .new_id()
     .await?;
 
-    Ok(
-        crate::wordr::sql("INSERT INTO wordr_term_taxonomy (term_id, taxonomy, description) VALUES (?, ?, '')")?.bind(term_id).bind(taxonomy)
-            .new_id()
-    .await?,
-    )
+    crate::wordr::sql("INSERT INTO wordr_term_taxonomy (term_id, taxonomy, description) VALUES (?, ?, '')")?.bind(term_id).bind(taxonomy)
+        .new_id()
+        .await
 }
 
 pub async fn delete(taxonomy_id: i64) -> laravel::Result<()> {
