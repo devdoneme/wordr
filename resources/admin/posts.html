@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+{% block title %}Content{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>{{ type_label }}</h1><p>{{ total }} items. Trash is emptied after 30 days.</p></div><div class=row><a class="button" href="/wordr-admin/post-new?post_type={{ post_type }}">Add new — {{ type_label }}</a></div></header>
+<form method="get" class="row" style="margin-bottom:16px">
+  <input type="hidden" name="post_type" value="{{ post_type }}">
+  <select name="status">{% for s in ["any", "publish", "future", "draft", "pending", "private", "trash"] %}<option {% if s == status %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  <input type="search" name="s" value="{{ search }}" placeholder="Search…"> <button class="secondary">Filter</button>
+</form>
+<div class="table-wrap"><table>
+  <tr><th>Title</th><th>Author</th><th>Status</th><th>Date</th><th></th></tr>
+  {% for post in posts %}
+  <tr>
+    <td class="title-cell">{% if post.status == "trash" %}{{ post.title }}{% else %}<a href="/wordr-admin/post/{{ post.id }}">{{ post.title or "(no title)" }}</a>{% endif %}</td>
+    <td>{{ post.author_name }}</td><td><span class="badge {{ post.status }}">{{ post.status }}</span></td><td class="muted">{{ post.date }}</td>
+    <td class="right"><form class="inline" method="post" action="/wordr-admin/post/{{ post.id }}/status"><input type="hidden" name="_token" value="{{ csrf_token }}">
+      <button class="link{{ "" if post.status == "trash" else " danger" }}" name="status" value="{{ "draft" if post.status == "trash" else "trash" }}">{{ "Restore" if post.status == "trash" else "Trash" }}</button>
+      {% if post.status == "trash" %}<button class="link danger" name="status" value="delete">Delete permanently</button>{% endif %}</form></td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="empty">Nothing here yet.</td></tr>
+  {% endfor %}
+</table></div>
+<p class="pager">{% if number > 1 %}<a class="button secondary" href="?post_type={{ post_type }}&status={{ status }}&s={{ search|urlencode }}&paged={{ number - 1 }}">← Previous</a>{% endif %}
+{% if has_more %}<a class="button secondary" href="?post_type={{ post_type }}&status={{ status }}&s={{ search|urlencode }}&paged={{ number + 1 }}">Next →</a>{% endif %}</p>
+{% endblock %}

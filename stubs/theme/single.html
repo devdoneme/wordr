@@ -1,0 +1,13 @@
+{% include "header.html" %}
+<article>
+  <h2>{{ post.title }}</h2>
+  <p class="meta">{{ post.date }} · <a href="/author/{{ post.author_slug }}">{{ post.author }}</a></p>
+  {% if post.thumbnail %}<p><img src="{{ post.thumbnail.large }}" alt="{{ post.thumbnail.alt }}"></p>{% endif %}
+  {{ post.content|safe }}
+  <p class="meta">
+    {% for term in post.categories %}<a href="/category/{{ term.slug }}">{{ term.name }}</a> {% endfor %}
+    {% for term in post.tags %}<a href="/tag/{{ term.slug }}">#{{ term.name }}</a> {% endfor %}
+  </p>
+</article>
+{% include "comments.html" %}
+{% include "footer.html" %}

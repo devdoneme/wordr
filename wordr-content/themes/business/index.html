@@ -1,0 +1,22 @@
+{% include "header.html" %}
+<div class="wrap section">
+{% if archive_title %}<h2>{{ archive_title }}</h2>{% endif %}
+
+<div class="cards">
+{% for post in posts %}
+  <article class="card">
+    {% if post.thumbnail %}<a href="{{ post.url }}"><img src="{{ post.thumbnail.large }}" alt="{{ post.thumbnail.alt }}"></a>{% endif %}
+    <p class="meta">{{ post.date }} · {{ post.author }}</p>
+    <h3><a href="{{ post.url }}">{{ post.title }}</a></h3>
+    <p>{{ post.excerpt }}</p>
+  </article>
+{% else %}
+  <p>Nothing found.</p>
+{% endfor %}
+</div>
+<nav class="pagination">
+  <span>{% if pagination.newer %}<a href="{{ pagination.newer }}">← Newer posts</a>{% endif %}</span>
+  <span>{% if pagination.older %}<a href="{{ pagination.older }}">Older posts →</a>{% endif %}</span>
+</nav>
+</div>
+{% include "footer.html" %}

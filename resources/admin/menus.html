@@ -1,0 +1,32 @@
+{% extends "layout.html" %}
+{% block title %}Menus{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Menus</h1><p>Build navigation and place it in the theme.</p></div></header>
+<div class="card"><form class="row" method="post" action="/wordr-admin/menus"><input type="hidden" name="_token" value="{{ csrf_token }}"><input name="name" placeholder="New menu name" required> <button name="action" value="create">Create menu</button></form></div>
+<div class="tabs">{% for m in menus %}<a class="{{ "active" if m.taxonomy_id == current else "" }}" href="/wordr-admin/menus?menu={{ m.taxonomy_id }}">{{ m.name }}</a>{% endfor %}</div>
+{% if current %}
+<div class="table-wrap"><table><tr><th>Title</th><th>Address</th><th>Under</th><th>Order</th><th></th></tr>
+{% for i in items %}<tr><td class="title-cell">{{ i.title }}</td><td class="muted">{{ i.url }}</td><td>{% for p in items %}{% if p.id == i.parent %}{{ p.title }}{% endif %}{% endfor %}</td>
+<td><form class="row" method="post" action="/wordr-admin/menus"><input type="hidden" name="_token" value="{{ csrf_token }}"><input type="hidden" name="menu" value="{{ current }}"><input type="hidden" name="item" value="{{ i.id }}"><input type="number" name="order" value="{{ i.order }}" style="width:80px"><button class="link" name="action" value="order">Set</button></form></td>
+<td class="right"><form class="inline" method="post" action="/wordr-admin/menus"><input type="hidden" name="_token" value="{{ csrf_token }}"><input type="hidden" name="menu" value="{{ current }}"><input type="hidden" name="item" value="{{ i.id }}"><button class="link danger" name="action" value="remove">Remove</button></form></td></tr>
+{% else %}<tr><td colspan="5" class="empty">This menu is empty.</td></tr>{% endfor %}
+</table></div>
+<div class="card narrow"><h2>Add an entry</h2>
+<form class="stack" method="post" action="/wordr-admin/menus"><input type="hidden" name="_token" value="{{ csrf_token }}"><input type="hidden" name="menu" value="{{ current }}">
+  <label>Link to<select class="wide" name="target"><option value="custom">Custom link</option>
+  {% for p in pages %}<option value="page:{{ p.id }}">Page: {{ p.title }}</option>{% endfor %}
+  {% for c in categories %}<option value="category:{{ c.id }}">Category: {{ c.name }}</option>{% endfor %}</select></label>
+  <label>Title<input class="wide" name="title" placeholder="Optional for pages and categories"></label>
+  <label>Address<input class="wide" name="url" placeholder="For a custom link"></label>
+  <div class="row"><label>Under<select name="parent"><option value="0">Top level</option>{% for i in items %}{% if not i.parent %}<option value="{{ i.id }}">{{ i.title }}</option>{% endif %}{% endfor %}</select></label>
+  <label>Order<input type="number" name="order" value="{{ items|length }}"></label></div>
+  <button name="action" value="add">Add</button>
+</form></div>
+<form method="post" action="/wordr-admin/menus"><input type="hidden" name="_token" value="{{ csrf_token }}"><input type="hidden" name="menu" value="{{ current }}"><button class="danger" name="action" value="delete">Delete this menu</button></form>
+{% endif %}
+<div class="card narrow"><h2>Locations</h2>
+<form class="stack" method="post" action="/wordr-admin/menus"><input type="hidden" name="_token" value="{{ csrf_token }}"><input type="hidden" name="menu" value="{{ current }}">
+  {% for l in locations %}<label>{{ l.label }}<select class="wide" name="{{ l.location }}"><option value="0">— None —</option>{% for m in menus %}<option value="{{ m.taxonomy_id }}" {% if m.taxonomy_id == l.menu %}selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></label>{% endfor %}
+  <button name="action" value="locations">Save locations</button>
+</form></div>
+{% endblock %}

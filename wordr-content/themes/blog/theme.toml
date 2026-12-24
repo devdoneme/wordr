@@ -1,0 +1,47 @@
+name = "Blog"
+description = "A calm, readable theme for personal writing."
+version = "1.0.0"
+author = "WordR"
+
+[[settings]]
+id = "accent"
+label = "Accent color"
+type = "color"
+default = "#b45309"
+var = "--accent"
+
+[[settings]]
+id = "background"
+label = "Background"
+type = "color"
+default = "#fbf8f3"
+var = "--bg"
+
+[[settings]]
+id = "text"
+label = "Text color"
+type = "color"
+default = "#292524"
+var = "--text"
+
+[[settings]]
+id = "font"
+label = "Font"
+type = "select"
+default = 'Georgia, "Times New Roman", serif'
+var = "--font"
+options = [['Sans serif', 'system-ui, -apple-system, "Segoe UI", sans-serif'], ['Serif', 'Georgia, "Times New Roman", serif'], ['Monospace', 'ui-monospace, Menlo, monospace']]
+
+[[settings]]
+id = "width"
+label = "Content width"
+type = "select"
+default = '800px'
+var = "--width"
+options = [['Narrow', '680px'], ['Normal', '800px'], ['Wide', '960px']]
+
+[[settings]]
+id = "tagline"
+label = "Home page tagline"
+type = "text"
+default = ""

@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+{% block title %}Edit media{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Edit media</h1></div></header>
+<div class="card narrow">
+{% if file.is_image %}<p><img src="{{ file.medium }}" alt="{{ file.alt }}" style="max-width:100%;border-radius:8px"></p>{% endif %}
+<p><a href="{{ file.url }}">{{ file.url }}</a></p>
+<form class="stack" method="post" action="/wordr-admin/media/{{ file.id }}"><input type="hidden" name="_token" value="{{ csrf_token }}">
+  <label>Title<input class="wide" name="title" value="{{ file.title }}"></label>
+  <label>Alternative text<input class="wide" name="alt" value="{{ file.alt }}"></label>
+  <div class="row"><button name="action" value="save">Save</button>
+  {% if file.is_image %}<button class="secondary" name="action" value="rotate">Rotate 90°</button>{% endif %}
+  <button class="danger" name="action" value="delete">Delete permanently</button></div>
+</form></div>
+{% endblock %}

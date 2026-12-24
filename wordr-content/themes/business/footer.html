@@ -1,0 +1,14 @@
+</main>
+<footer class="site">
+<div class="wrap">
+  {% if widgets["sidebar-1"] %}<aside>{{ widgets["sidebar-1"] }}</aside>{% endif %}
+  {{ do_action("sidebar") }}
+  {% if widgets["footer-1"] %}<div>{{ widgets["footer-1"] }}</div>{% endif %}
+  {% if categories %}<p>{% for c in categories %}<a href="/category/{{ c.slug }}">{{ c.name }}</a>{% endfor %}</p>{% endif %}
+  {% if menus.footer %}<nav>{% for item in menus.footer %}<a href="{{ item.url }}">{{ item.title }}</a>{% endfor %}</nav>{% endif %}
+  <p>© {{ site.name }} · Powered by WordR</p>
+</div>
+</footer>
+{{ wordr_footer }}
+</body>
+</html>

@@ -1,0 +1,8 @@
+{% include "header.html" %}
+<article>
+  <h2>{{ post.title }}</h2>
+  {% if post.thumbnail %}<p><img src="{{ post.thumbnail.large }}" alt="{{ post.thumbnail.alt }}"></p>{% endif %}
+  {{ post.content|safe }}
+</article>
+{% include "comments.html" %}
+{% include "footer.html" %}

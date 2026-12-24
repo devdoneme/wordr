@@ -1,0 +1,61 @@
+{% include "header.html" %}
+{% if pagination.newer %}
+<div class="wrap section"><h2>All articles</h2>
+<div class="cards">
+{% for post in posts %}
+  <article class="card">
+    {% if post.thumbnail %}<a href="{{ post.url }}"><img src="{{ post.thumbnail.large }}" alt="{{ post.thumbnail.alt }}"></a>{% endif %}
+    <p class="meta">{{ post.date }} · {{ post.author }}</p>
+    <h3><a href="{{ post.url }}">{{ post.title }}</a></h3>
+    <p>{{ post.excerpt }}</p>
+  </article>
+{% else %}
+  <p>Nothing found.</p>
+{% endfor %}
+</div>
+<nav class="pagination">
+  <span>{% if pagination.newer %}<a href="{{ pagination.newer }}">← Newer posts</a>{% endif %}</span>
+  <span>{% if pagination.older %}<a href="{{ pagination.older }}">Older posts →</a>{% endif %}</span>
+</nav>
+</div>
+{% else %}
+
+<section class="hero"><div class="wrap">
+  <h1>{{ custom.hero_title or site.description or "Solutions that help your business grow" }}</h1>
+  <p>{% if custom.hero_text %}{{ custom.hero_text }}{% else %}{{ site.name }} plans, builds and runs the systems your teams rely on every day.{% endif %}</p>
+  <a class="btn" href="/sample-page">{{ custom.hero_button or "Talk to us" }}</a><a class="btn ghost" href="#services">Our services</a>
+</div></section>
+
+<section class="wrap section" id="services">
+  <h2>What we do</h2><p class="lead">Three services, one accountable team.</p>
+  <div class="cards">
+    <div class="card"><div class="num">01</div><h3>Consulting</h3><p>We map how you work and find what is worth changing first.</p></div>
+    <div class="card"><div class="num">02</div><h3>Implementation</h3><p>We deliver in short steps, so you see results early.</p></div>
+    <div class="card"><div class="num">03</div><h3>Support</h3><p>We keep it running and improve it as you grow.</p></div>
+  </div>
+</section>
+<section class="wrap section">
+  <h2>Latest news</h2>
+
+<div class="cards">
+{% for post in posts[:3] %}
+  <article class="card">
+    {% if post.thumbnail %}<a href="{{ post.url }}"><img src="{{ post.thumbnail.large }}" alt="{{ post.thumbnail.alt }}"></a>{% endif %}
+    <p class="meta">{{ post.date }} · {{ post.author }}</p>
+    <h3><a href="{{ post.url }}">{{ post.title }}</a></h3>
+    <p>{{ post.excerpt }}</p>
+  </article>
+{% else %}
+  <p>Nothing found.</p>
+{% endfor %}
+</div>
+<nav class="pagination">
+  <span>{% if pagination.newer %}<a href="{{ pagination.newer }}">← Newer posts</a>{% endif %}</span>
+  <span>{% if pagination.older %}<a href="{{ pagination.older }}">Older posts →</a>{% endif %}</span>
+</nav>
+
+</section>
+
+<section class="band"><div class="wrap"><h2>Ready to start?</h2><p class="lead">Tell us about your project. We reply within one working day.</p><a class="btn" href="/sample-page">Get in touch</a></div></section>
+{% endif %}
+{% include "footer.html" %}

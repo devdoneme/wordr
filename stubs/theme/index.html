@@ -1,0 +1,16 @@
+{% include "header.html" %}
+{% if archive_title %}<h2>{{ archive_title }}</h2>{% endif %}
+{% for post in posts %}
+<article>
+  <h2><a href="{{ post.url }}">{{ post.title }}</a></h2>
+  <p class="meta">{{ post.date }} · <a href="/author/{{ post.author_slug }}">{{ post.author }}</a></p>
+  <p>{{ post.excerpt }}</p>
+</article>
+{% else %}
+<p>Nothing found.</p>
+{% endfor %}
+<nav>
+  {% if pagination.newer %}<a href="{{ pagination.newer }}">← Newer posts</a>{% endif %}
+  {% if pagination.older %}<a href="{{ pagination.older }}">Older posts →</a>{% endif %}
+</nav>
+{% include "footer.html" %}

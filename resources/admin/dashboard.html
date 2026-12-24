@@ -1,0 +1,16 @@
+{% extends "layout.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Dashboard</h1><p>Welcome back, {{ me.display_name }} ({{ role }}).</p></div><div class=row><a class="button secondary" href="/" target="_blank">View site</a>{% if can_edit %} <a class="button" href="/wordr-admin/post-new?post_type=post">New post</a>{% endif %}</div></header>
+<div class="stats">
+  <div class="stat"><strong>{{ published }}</strong><span>Published posts</span></div>
+  <div class="stat"><strong>{{ drafts }}</strong><span>Drafts</span></div>
+  <div class="stat"><strong>{{ pages }}</strong><span>Pages</span></div>
+  <div class="stat"><strong>{{ comment_count }}</strong><span>Approved comments</span></div>
+</div>
+<h2>Latest posts</h2>
+<div class="table-wrap"><table>
+  {% for post in recent %}<tr><td class="title-cell"><a href="{{ post.url }}" target="_blank">{{ post.title or "(no title)" }}</a></td><td class="muted">{{ post.author }}</td><td class="muted right">{{ post.date }}</td></tr>
+  {% else %}<tr><td class="empty">Nothing published yet.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

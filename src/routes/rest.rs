@@ -1,0 +1,15 @@
+use laravel::http::middleware::{LimitUploads, Throttle};
+use laravel::prelude::*;
+
+use crate::http::handlers::{rest_api, xmlrpc};
+
+/// Stateless: no cookies are read here, so no CSRF token is needed.
+pub fn routes(route: &mut Router) {
+    route.post("/xmlrpc.php", xmlrpc::store).middleware(Throttle::per_minute(120).bucket("xmlrpc"));
+
+    route.prefix("/wordr-json").middleware(Throttle::per_minute(1200).bucket("wordr-json")).group(|route| {
+        route.post("/wordr/v2/media", rest_api::upload).middleware(LimitUploads::megabytes(32));
+        route.any("/{*path}", rest_api::handle);
+    });
+    route.any("/wordr-json", rest_api::handle).middleware(Throttle::per_minute(1200).bucket("wordr-json"));
+}

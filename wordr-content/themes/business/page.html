@@ -1,0 +1,8 @@
+{% include "header.html" %}
+<article class="wrap narrow section">
+  <h1>{{ post.title }}</h1>
+  {% if post.thumbnail %}<p><img src="{{ post.thumbnail.large }}" alt="{{ post.thumbnail.alt }}"></p>{% endif %}
+  {{ post.content|safe }}
+</article>
+<div class="wrap narrow">{% include "comments.html" %}</div>
+{% include "footer.html" %}

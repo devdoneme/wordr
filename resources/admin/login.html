@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log In ‹ WordR</title>
+<style>
+{% include "admin.css" %}
+</style>
+</head>
+<body class="auth">
+<form method="post" action="/wordr-login">
+  <span class="logo">W</span>
+  <h1>Sign in to WordR</h1>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <input type="hidden" name="_token" value="{{ csrf_token }}">
+  <label>Username or email<input name="log" required autofocus></label>
+  <label>Password<input type="password" name="pwd" required></label>
+  <button>Log In</button>
+  <p><a href="/wordr-login/lost">Lost your password?</a></p>
+</form>
+</body>
+</html>

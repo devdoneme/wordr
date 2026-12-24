@@ -1,0 +1,37 @@
+{% extends "layout.html" %}
+{% block title %}Customize{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Customize: {{ theme_name }}</h1><p>Changes show in the preview. Visitors see them after you save.</p></div><div class="row"><a class="button secondary" href="/" target="_blank">View site</a></div></header>
+<div class="customizer">
+  <form id="customize" class="card stack" method="post" action="/wordr-admin/customize">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+    {% for s in settings %}<label>{{ s.label or s.id }}<input type="hidden" name="key[]" value="{{ s.id }}">
+      {% if s.type == "color" %}<input type="color" name="value[]" value="{{ values[s.id] }}">
+      {% elif s.type == "select" %}<select class="wide" name="value[]">{% for o in s.options %}<option value="{{ o[1] }}" {% if o[1] == values[s.id] %}selected{% endif %}>{{ o[0] }}</option>{% endfor %}</select>
+      {% elif s.type == "textarea" %}<textarea class="wide" name="value[]" rows="3">{{ values[s.id] }}</textarea>
+      {% else %}<input class="wide" name="value[]" value="{{ values[s.id] }}">{% endif %}
+    </label>{% else %}<p class="muted">This theme declares no options. Additional CSS works with every theme.</p>{% endfor %}
+    <label>Additional CSS<input type="hidden" name="key[]" value="additional_css"><textarea class="wide code" name="value[]" rows="6" spellcheck="false">{{ values.additional_css }}</textarea></label>
+    <div class="row"><button name="action" value="save">Publish</button> <button class="danger" name="action" value="reset">Reset to defaults</button></div>
+  </form>
+  <iframe name="preview" title="Preview" sandbox="allow-same-origin"></iframe>
+</div>
+<script>
+const form = document.getElementById('customize');
+let waiting;
+// The same form, sent to the preview frame instead.
+function preview() {
+  const copy = form.cloneNode(true);
+  // Cloning keeps markup, not what has been typed or chosen since.
+  form.querySelectorAll('input, select, textarea').forEach((field, i) => { copy.querySelectorAll('input, select, textarea')[i].value = field.value; });
+  copy.action = form.action.replace(/\/?$/, '/preview');
+  copy.target = 'preview';
+  copy.hidden = true;
+  document.body.append(copy);
+  copy.submit();
+  copy.remove();
+}
+form.addEventListener('input', () => { clearTimeout(waiting); waiting = setTimeout(preview, 300); });
+preview();
+</script>
+{% endblock %}

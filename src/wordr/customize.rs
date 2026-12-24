@@ -1,0 +1,138 @@
+//! The theme customizer. A theme declares what can be changed with
+//! `[[settings]]` in its `theme.toml`; the choices are stored per site.
+//! Templates read them as `custom.<id>`, and those with a `var` also set that
+//! CSS variable. Every theme also takes additional CSS.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use super::options;
+use crate::themes;
+
+/// The id of the additional CSS box.
+pub const CSS: &str = "additional_css";
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+pub struct Setting {
+    pub id: String,
+    #[serde(default)]
+    pub label: String,
+    /// `color`, `text`, `textarea` or `select`.
+    #[serde(rename = "type", default)]
+    pub kind: String,
+    #[serde(default)]
+    pub default: String,
+    /// CSS custom property this sets, such as `--accent`.
+    #[serde(default)]
+    pub var: Option<String>,
+    /// `[label, value]` pairs of a `select`.
+    #[serde(default)]
+    pub options: Vec<(String, String)>,
+}
+
+fn is_color(value: &str) -> bool {
+    value.strip_prefix('#').is_some_and(|hex| hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+/// The value to store for a setting, or `None` if it is not acceptable.
+fn accept(setting: &Setting, value: &str) -> Option<String> {
+    match setting.kind.as_str() {
+        "color" => is_color(value).then(|| value.to_owned()),
+        "select" => setting.options.iter().any(|(_, known)| known == value).then(|| value.to_owned()),
+        _ => Some(value.chars().take(2000).collect()),
+    }
+}
+
+/// What differs from the theme's defaults, out of what was submitted.
+pub fn clean(settings: &[Setting], input: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let mut kept: BTreeMap<String, String> = settings
+        .iter()
+        .filter_map(|setting| {
+            let value = accept(setting, input.get(&setting.id)?)?;
+            (value != setting.default).then(|| (setting.id.clone(), value))
+        })
+        .collect();
+
+    if let Some(css) = input.get(CSS).filter(|css| !css.trim().is_empty()) {
+        // Without `<` it cannot close the style element.
+        kept.insert(CSS.to_owned(), css.replace('<', "").chars().take(20_000).collect());
+    }
+
+    kept
+}
+
+/// Every setting's value: the stored one, else the theme's default.
+pub fn with_defaults(settings: &[Setting], stored: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let mut values: BTreeMap<String, String> = settings
+        .iter()
+        .map(|setting| {
+            let value = stored.get(&setting.id).and_then(|value| accept(setting, value));
+            (setting.id.clone(), value.unwrap_or_else(|| setting.default.clone()))
+        })
+        .collect();
+
+    values.insert(CSS.to_owned(), stored.get(CSS).cloned().unwrap_or_default());
+
+    values
+}
+
+fn option(theme: &str) -> String {
+    format!("customize_{theme}")
+}
+
+pub async fn stored(theme: &str) -> laravel::Result<BTreeMap<String, String>> {
+    Ok(serde_json::from_str(&options::get_or(&option(theme), "{}").await?).unwrap_or_default())
+}
+
+pub async fn values(theme: &str) -> laravel::Result<BTreeMap<String, String>> {
+    Ok(with_defaults(&themes::info(theme).settings, &stored(theme).await?))
+}
+
+/// Saves the choices; an empty map goes back to the theme's defaults.
+pub async fn save(theme: &str, input: &BTreeMap<String, String>) -> laravel::Result<()> {
+    let kept = clean(&themes::info(theme).settings, input);
+
+    options::set(&option(theme), &serde_json::to_string(&kept).map_err(std::io::Error::other)?).await
+}
+
+/// The style block for the page head. Untouched settings add nothing, so the
+/// theme's style sheet stays in charge.
+pub fn style(settings: &[Setting], values: &BTreeMap<String, String>) -> String {
+    let variables: String = settings
+        .iter()
+        .filter_map(|setting| {
+            let var = setting.var.as_deref()?;
+            let value = values.get(&setting.id).filter(|value| **value != setting.default)?;
+            let named = var.starts_with("--") && var.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+
+            named.then(|| format!("{var}: {value}; "))
+        })
+        .collect();
+    let extra = values.get(CSS).map(String::as_str).unwrap_or_default();
+    let root = if variables.is_empty() { String::new() } else { format!(":root {{ {variables}}}\n") };
+
+    if root.is_empty() && extra.is_empty() { String::new() } else { format!("<style>{root}{extra}</style>") }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_acceptable_values_are_kept() {
+        let settings = [
+            Setting { id: "accent".into(), kind: "color".into(), default: "#000000".into(), var: Some("--accent".into()), ..Setting::default() },
+            Setting { id: "width".into(), kind: "select".into(), options: vec![("Wide".into(), "900px".into())], var: Some("--width".into()), ..Setting::default() },
+        ];
+        let input = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<BTreeMap<_, _>>();
+
+        assert!(clean(&settings, &input(&[("accent", "red}x"), ("width", "1px}"), ("other", "1")])).is_empty());
+
+        let kept = clean(&settings, &input(&[("accent", "#ff0000"), ("width", "900px"), (CSS, "a>b{}</style><script>")]));
+        let css = style(&settings, &with_defaults(&settings, &kept));
+
+        assert!(css.contains("--accent: #ff0000; --width: 900px;"));
+        assert_eq!(css.matches('<').count(), 2, "only the style element's own tags: {css}");
+    }
+}

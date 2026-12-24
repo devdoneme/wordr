@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Dashboard{% endblock %} ‹ WordR</title>
+<style>
+{% include "admin.css" %}
+{{ palette|safe }}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+  <div class="brand"><span class="logo">W</span> WordR</div>
+  <button type="button" class="menu-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menu</button>
+  <nav class="menu">
+    <a href="/wordr-admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Dashboard</a>
+    {% if is_admin %}<a href="/wordr-admin/analytics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>Analytics</a>{% endif %}
+    <div class="group">Content</div>
+    {% if can_edit %}<a href="/wordr-admin/edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>Posts</a>
+    {% for t in custom_types %}<a href="/wordr-admin/edit?post_type={{ t.name }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5"/></svg>{{ t.label }}</a>{% endfor %}{% endif %}
+    {% if can_moderate %}<a href="/wordr-admin/edit?post_type=page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5"/></svg>Pages</a>
+    <a href="/wordr-admin/terms"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8zM7.5 8.5h.01"/></svg>Categories &amp; Tags</a>
+    <a href="/wordr-admin/comments"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Comments</a>{% endif %}
+    {% if can_upload %}<a href="/wordr-admin/media"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 16l5-5 5 5 2-2 4 4M15 9h.01"/></svg>Media</a>{% endif %}
+    {% if is_admin %}<div class="group">Design</div>
+    <a href="/wordr-admin/themes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18c2 0 2-1.5 1.500-3s.5-2 2-2H19a2 2 0 002-2c0-6-4-11-9-11zM7.500 11h.01M10 7h.01M15 7.500h.01"/></svg>Themes</a>
+    <a href="/wordr-admin/customize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6"/></svg>Customize</a>
+    <a href="/wordr-admin/menus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menus</a>
+    <a href="/wordr-admin/widgets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Widgets</a>
+    <div class="group">System</div>
+    <a href="/wordr-admin/plugins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4"/></svg>Plugins</a>
+    <a href="/wordr-admin/seo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4"/></svg>SEO</a>
+    <a href="/wordr-admin/security"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></svg>Security</a>
+    <a href="/wordr-admin/settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 100 6 3 3 0 000-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Settings</a>{% endif %}
+    <a href="/wordr-admin/users"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg>{{ "Users" if is_admin else "Profile" }}</a>
+    {% if is_network_admin %}<a href="/wordr-admin/network"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Network</a>{% endif %}
+  </nav>
+  <div class="foot menu">
+    <a href="/" target="_blank"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 9a3 3 0 100 6 3 3 0 000-6z"/></svg>View site</a>
+    <form method="post" action="/wordr-logout"><input type="hidden" name="_token" value="{{ csrf_token }}"><button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Log out ({{ me.login }})</button></form>
+  </div>
+</aside>
+<div class="body">
+<main>
+{% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+{% block content %}{% endblock %}
+</main>
+</div>
+</div>
+<script>
+// The most specific link that matches the address is the current screen.
+let current, score = 0;
+for (const link of document.querySelectorAll('.side .menu a[href]')) {
+  const url = new URL(link.href), here = location.pathname + location.search;
+  const exact = url.pathname + url.search === here;
+  const under = url.pathname.split('/').length > 2 && !url.search && location.pathname.startsWith(url.pathname);
+  const points = exact ? 1000 : under ? url.pathname.length : 0;
+  if (points > score) { current = link; score = points; }
+}
+current?.classList.add('active');
+document.querySelector('.menu-toggle').addEventListener('click', () => document.querySelector('.side').classList.toggle('open'));
+</script>
+</body>
+</html>

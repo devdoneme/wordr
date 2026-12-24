@@ -1,0 +1,59 @@
+name = "Business"
+description = "A company site with a hero, services and news."
+version = "1.0.0"
+author = "WordR"
+
+[[settings]]
+id = "accent"
+label = "Accent color"
+type = "color"
+default = "#0f4c81"
+var = "--accent"
+
+[[settings]]
+id = "background"
+label = "Background"
+type = "color"
+default = "#ffffff"
+var = "--bg"
+
+[[settings]]
+id = "text"
+label = "Text color"
+type = "color"
+default = "#0f172a"
+var = "--text"
+
+[[settings]]
+id = "font"
+label = "Font"
+type = "select"
+default = 'system-ui, -apple-system, "Segoe UI", sans-serif'
+var = "--font"
+options = [['Sans serif', 'system-ui, -apple-system, "Segoe UI", sans-serif'], ['Serif', 'Georgia, "Times New Roman", serif'], ['Monospace', 'ui-monospace, Menlo, monospace']]
+
+[[settings]]
+id = "width"
+label = "Content width"
+type = "select"
+default = '1080px'
+var = "--width"
+options = [['Narrow', '920px'], ['Normal', '1080px'], ['Wide', '1280px']]
+
+[[settings]]
+id = "hero_title"
+label = "Hero heading"
+type = "text"
+default = ""
+
+[[settings]]
+id = "hero_text"
+label = "Hero text"
+type = "textarea"
+default = ""
+
+[[settings]]
+id = "hero_button"
+label = "Hero button"
+type = "text"
+default = "Talk to us"

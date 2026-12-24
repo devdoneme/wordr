@@ -1,0 +1,34 @@
+{% extends "layout.html" %}
+{% block title %}Site editor{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Site editor: {{ theme }}</h1><p>Arrange blocks and see the result.</p></div></header>
+<div class="card"><form class="row" method="post" action="/wordr-admin/site-editor">
+  <input type="hidden" name="_token" value="{{ csrf_token }}">
+  <input type="hidden" name="action" value="create">
+  <strong>New theme to build visually</strong> <input name="theme" placeholder="my-theme" required> <button class="secondary">Create and activate</button>
+</form></div>
+{% if not editable %}
+<p class="notice">The built-in theme cannot be changed. Create a theme above to edit it here.</p>
+{% else %}
+<p class="muted">Saving a template replaces its .html file. A hand-written file is kept as .html.bak the first time.</p>
+<form id="save" class="card row" method="post" action="/wordr-admin/site-editor">
+  <input type="hidden" name="_token" value="{{ csrf_token }}">
+  <input type="hidden" name="theme" value="{{ theme }}">
+  <input type="hidden" name="layout">
+  <span>Template <select id="template"></select></span>
+  <span>Add block <select id="add"></select></span>
+  <button>Save</button> <span id="status" class="muted"></span>
+</form>
+<form id="preview" action="/wordr-admin/site-editor/preview" hidden></form>
+<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
+  <iframe id="canvas" title="Preview" sandbox="allow-same-origin" style="flex:1;min-width:340px;height:620px;background:#fff;border:1px solid #dcdcde;border-radius:4px"></iframe>
+  <div style="width:280px">
+    <div class="card" id="outline"></div>
+    <div class="card" id="properties"></div>
+    <div class="card" id="styles"></div>
+  </div>
+</div>
+<textarea id="state" hidden>{{ state }}</textarea>
+<script src="/wordr-admin/site-editor.js"></script>
+{% endif %}
+{% endblock %}

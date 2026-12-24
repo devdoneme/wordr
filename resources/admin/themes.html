@@ -1,0 +1,22 @@
+{% extends "layout.html" %}
+{% block title %}Themes{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Themes</h1><p>Create one with <code>wordr create-theme "My theme"</code>.</p></div></header>
+{% if can_install %}<div class="card"><form class="row" method="post" action="/wordr-admin/install/theme" enctype="multipart/form-data"><input type="hidden" name="_token" value="{{ csrf_token }}">
+  <strong>Install from a zip</strong> <input type="file" name="package" accept=".zip" required> <button class="secondary">Install</button> <span class="muted">Only install code you trust.</span>
+</form></div>{% endif %}
+<div class="tiles">
+{% for x in themes %}<article class="card tile">
+  <div class="swatch">{{ x.name[:1]|upper }}</div>
+  <div class="row"><strong>{{ x.name }}</strong>{% if x.version %}<span class="muted">{{ x.version }}</span>{% endif %}{% if x.slug == active %}<span class="badge on">Active</span>{% endif %}</div>
+  <div class="muted">{{ x.description }}{% if x.parent %} (child of {{ x.parent }}){% endif %}</div>
+  <div class="actions row">{% if x.slug != active %}<form class="inline" method="post" action="/wordr-admin/themes"><input type="hidden" name="_token" value="{{ csrf_token }}"><input type="hidden" name="slug" value="{{ x.slug }}"><button>Activate</button></form>{% endif %}
+    {% if x.slug == active %}<a class="button" href="/wordr-admin/customize">Customize</a>{% endif %}
+    {% if can_install %}<a class="button secondary" href="/wordr-admin/site-editor?theme={{ x.slug }}">Site editor</a> <a href="/wordr-admin/theme-editor?theme={{ x.slug }}">Edit code</a>{% endif %}
+    {% if can_install %}<form class="inline" method="post" action="/wordr-admin/package/theme"><input type="hidden" name="_token" value="{{ csrf_token }}"><input type="hidden" name="slug" value="{{ x.slug }}">
+      {% if x.update_uri %}<button class="link" name="action" value="update">Update</button>
+      <button class="link" name="action" value="{{ "auto-off" if "theme:" ~ x.slug in auto else "auto-on" }}">{{ "Disable" if "theme:" ~ x.slug in auto else "Enable" }} auto-update</button>{% endif %}
+      <button class="link danger" name="action" value="delete">Delete</button></form>{% endif %}</div>
+</article>{% endfor %}
+</div>
+{% endblock %}

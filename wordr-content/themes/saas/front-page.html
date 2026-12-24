@@ -1,0 +1,69 @@
+{% include "header.html" %}
+{% if pagination.newer %}
+<div class="wrap section"><h2>All articles</h2>
+<div class="cards">
+{% for post in posts %}
+  <article class="card">
+    {% if post.thumbnail %}<a href="{{ post.url }}"><img src="{{ post.thumbnail.large }}" alt="{{ post.thumbnail.alt }}"></a>{% endif %}
+    <p class="meta">{{ post.date }} · {{ post.author }}</p>
+    <h3><a href="{{ post.url }}">{{ post.title }}</a></h3>
+    <p>{{ post.excerpt }}</p>
+  </article>
+{% else %}
+  <p>Nothing found.</p>
+{% endfor %}
+</div>
+<nav class="pagination">
+  <span>{% if pagination.newer %}<a href="{{ pagination.newer }}">← Newer posts</a>{% endif %}</span>
+  <span>{% if pagination.older %}<a href="{{ pagination.older }}">Older posts →</a>{% endif %}</span>
+</nav>
+</div>
+{% else %}
+
+<section class="hero"><div class="wrap">
+  <span class="pill">✨ Now in public beta</span>
+  <h1>{{ custom.hero_title or site.description or "Ship your product without the busywork" }}</h1>
+  <p>{% if custom.hero_text %}{{ custom.hero_text }}{% else %}{{ site.name }} puts your content, team and releases in one fast workspace.{% endif %}</p>
+  <a class="btn" href="#pricing">{{ custom.hero_button or "Start free" }}</a><a class="btn ghost" href="#features">See features</a>
+</div></section>
+
+<section class="wrap section" id="features">
+  <h2 class="center">Everything you need</h2>
+  <div class="cards">
+    <div class="card"><div class="icon">⚡</div><h3>Fast by default</h3><p>Pages are rendered on the server and arrive ready to read.</p></div>
+    <div class="card"><div class="icon">🧩</div><h3>Extensible</h3><p>Plugins and themes are plain files. No build step.</p></div>
+    <div class="card"><div class="icon">🔒</div><h3>Secure</h3><p>Roles, signed sessions and hashed passwords are built in.</p></div>
+  </div>
+</section>
+<section class="wrap section" id="pricing">
+  <h2 class="center">Simple pricing</h2>
+  <div class="cards">
+    <div class="card"><h3>Starter</h3><div class="price">$0<small> / month</small></div><ul><li>1 site</li><li>Community support</li></ul><a class="btn ghost" href="/sample-page">Start free</a></div>
+    <div class="card popular"><h3>Pro</h3><div class="price">$19<small> / month</small></div><ul><li>10 sites</li><li>Priority support</li><li>Automatic backups</li></ul><a class="btn" href="/sample-page">Choose Pro</a></div>
+    <div class="card"><h3>Team</h3><div class="price">$49<small> / month</small></div><ul><li>Unlimited sites</li><li>Roles and audit trail</li></ul><a class="btn ghost" href="/sample-page">Contact sales</a></div>
+  </div>
+</section>
+<section class="wrap section">
+  <h2>From the blog</h2>
+
+<div class="cards">
+{% for post in posts[:3] %}
+  <article class="card">
+    {% if post.thumbnail %}<a href="{{ post.url }}"><img src="{{ post.thumbnail.large }}" alt="{{ post.thumbnail.alt }}"></a>{% endif %}
+    <p class="meta">{{ post.date }} · {{ post.author }}</p>
+    <h3><a href="{{ post.url }}">{{ post.title }}</a></h3>
+    <p>{{ post.excerpt }}</p>
+  </article>
+{% else %}
+  <p>Nothing found.</p>
+{% endfor %}
+</div>
+<nav class="pagination">
+  <span>{% if pagination.newer %}<a href="{{ pagination.newer }}">← Newer posts</a>{% endif %}</span>
+  <span>{% if pagination.older %}<a href="{{ pagination.older }}">Older posts →</a>{% endif %}</span>
+</nav>
+
+</section>
+
+{% endif %}
+{% include "footer.html" %}

@@ -1,0 +1,22 @@
+{% extends "layout.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Settings</h1><p>General options of this site.</p></div></header>
+<form class="card narrow stack" method="post" action="/wordr-admin/settings"><input type="hidden" name="_token" value="{{ csrf_token }}">
+  <label>Site title<input class="wide" name="blogname" value="{{ blogname }}"></label>
+  <label>Tagline<input class="wide" name="blogdescription" value="{{ blogdescription }}"></label>
+  <label>Site address (URL)<input class="wide" name="home" value="{{ home }}"></label>
+  <label>Posts per page<input type="number" name="posts_per_page" min="1" max="100" value="{{ posts_per_page }}"></label>
+  <label>Time zone<input class="wide" name="timezone_string" value="{{ timezone_string }}"><span class="hint">For example Asia/Ho_Chi_Minh. Local time: {{ now }}</span></label>
+  <label>Admin address<input class="wide" name="admin_path" value="{{ admin_path }}" pattern="[a-z0-9_\-]{3,40}"><span class="hint">The admin is at /{{ admin_path }}. Bookmark it: the old address stops working. Forgot it? Run <code>wordr admin-path</code> on the server.</span></label>
+  <fieldset class="schemes"><legend>Admin colors</legend>
+    {% for s in schemes %}<label class="scheme"><input type="radio" name="color_scheme" value="{{ s.slug }}" {% if s.slug == color_scheme %}checked{% endif %}> {{ s.name }}<span><i style="background:{{ s.side }}"></i><i style="background:{{ s.accent }}"></i></span></label>{% endfor %}
+    <label class="scheme"><input type="radio" name="color_scheme" value="custom" {% if color_scheme == "custom" %}checked{% endif %}> Custom<span><i style="background:{{ side_color }}"></i><i style="background:{{ accent_color }}"></i></span></label>
+  </fieldset>
+  <div class="row"><label>Custom sidebar<input type="color" name="side_color" value="{{ side_color }}"></label> <label>Custom accent<input type="color" name="accent_color" value="{{ accent_color }}"></label> <span class="hint">Used when "Custom" is selected.</span></div>
+  <button>Save changes</button>
+</form>
+<script>
+for (const input of document.querySelectorAll('input[type=color]')) input.addEventListener('input', () => { document.querySelector('input[value=custom]').checked = true; });
+</script>
+{% endblock %}

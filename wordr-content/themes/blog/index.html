@@ -1,0 +1,21 @@
+{% include "header.html" %}
+<div class="wrap">
+{% if body_class == "home" and not pagination.newer %}<div class="intro"><h1>{{ site.name }}</h1><p class="lead">{{ custom.tagline or site.description or "Notes, stories and ideas." }}</p></div>{% endif %}
+{% if archive_title %}<h2 class="section">{{ archive_title }}</h2>{% endif %}
+<div class="feed">
+{% for post in posts %}
+  <article>
+    {% if post.thumbnail %}<a href="{{ post.url }}"><img src="{{ post.thumbnail.large }}" alt="{{ post.thumbnail.alt }}"></a>{% endif %}
+    <p class="meta">{{ post.date }} · <a href="/author/{{ post.author_slug }}">{{ post.author }}</a></p>
+    <h2><a href="{{ post.url }}">{{ post.title }}</a></h2>
+    <p>{{ post.excerpt }}</p>
+    <a href="{{ post.url }}">Continue reading →</a>
+  </article>
+{% else %}<p>Nothing found.</p>{% endfor %}
+</div>
+<nav class="pagination">
+  <span>{% if pagination.newer %}<a href="{{ pagination.newer }}">← Newer posts</a>{% endif %}</span>
+  <span>{% if pagination.older %}<a href="{{ pagination.older }}">Older posts →</a>{% endif %}</span>
+</nav>
+</div>
+{% include "footer.html" %}

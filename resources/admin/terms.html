@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% block title %}Taxonomies{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Categories &amp; Tags</h1><p>Group your content.</p></div></header>
+<div class="card"><form class="row" method="post" action="/wordr-admin/terms"><input type="hidden" name="_token" value="{{ csrf_token }}">
+  <input name="name" placeholder="Name" required>
+  <select name="taxonomy">{% for g in groups %}<option value="{{ g.name }}">{{ g.label }}</option>{% endfor %}</select>
+  <button>Add</button>
+</form></div>
+{% for g in groups %}
+<h2>{{ g.label }}</h2>
+<div class="table-wrap"><table><tr><th>Name</th><th>Slug</th><th>Posts</th><th></th></tr>
+{% for term in g.terms %}<tr><td class="title-cell">{{ term.name }}</td><td class="muted">{{ term.slug }}</td><td>{{ term.count }}</td>
+<td class="right"><form class="inline" method="post" action="/wordr-admin/terms/{{ term.taxonomy_id }}/delete"><input type="hidden" name="_token" value="{{ csrf_token }}"><button class="link danger">Delete</button></form></td></tr>
+{% else %}<tr><td colspan="4" class="empty">None yet.</td></tr>{% endfor %}
+</table></div>
+{% endfor %}
+{% endblock %}

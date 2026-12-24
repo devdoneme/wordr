@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+{% block title %}Security{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Security</h1><p>How this site is protected.</p></div></header>
+<div class="card narrow"><h2>Health check</h2><ul class="seo-checks">{% for c in checks %}<li class="{{ "ok" if c.ok else "no" }}">{{ c.message }}</li>{% endfor %}</ul></div>
+<form class="card narrow stack" method="post" action="/wordr-admin/security">
+  <input type="hidden" name="_token" value="{{ csrf_token }}">
+  <div class="row"><label>Wrong passwords before lockout<input type="number" name="attempts" min="0" max="50" value="{{ settings.attempts }}"></label>
+  <label>Locked for (minutes)<input type="number" name="lockout_minutes" min="1" max="1440" value="{{ settings.lockout_minutes }}"></label>
+  <label>Shortest password<input type="number" name="password_min" min="8" max="64" value="{{ settings.password_min }}"></label></div>
+  <span class="hint">The lock applies to one account from one network address. 0 turns it off.</span>
+  <label class="check"><input type="checkbox" name="xmlrpc" value="1" {% if settings.xmlrpc %}checked{% endif %}> Allow XML-RPC (used by some publishing apps)</label>
+  <label class="check"><input type="checkbox" name="hide_users" value="1" {% if settings.hide_users %}checked{% endif %}> Hide usernames from visitors (author pages and the users API)</label>
+  <label class="check"><input type="checkbox" name="lock_files" value="1" {% if settings.lock_files %}checked{% endif %}> Forbid editing, installing and deleting themes and plugins from the web</label>
+  <label class="check"><input type="checkbox" name="hsts" value="1" {% if settings.hsts %}checked{% endif %}> Tell browsers to use HTTPS only (HSTS)</label>
+  <span class="hint">Turn HSTS on only when HTTPS works: browsers remember it for a year.</span>
+  <button>Save changes</button>
+</form>
+{% endblock %}

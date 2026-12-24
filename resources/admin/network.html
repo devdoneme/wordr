@@ -1,0 +1,23 @@
+{% extends "layout.html" %}
+{% block title %}Network{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Network</h1><p>Every site served by this installation.</p></div></header>
+<div class="table-wrap"><table><tr><th>ID</th><th>Folder</th><th>Host name and title</th><th>Delete</th></tr>
+{% for s in sites %}<tr><td>{{ s.id }}</td><td>{{ s.path }}</td>
+<td><form class="row" method="post" action="/wordr-admin/network"><input type="hidden" name="_token" value="{{ csrf_token }}"><input type="hidden" name="id" value="{{ s.id }}">
+<input name="domain" value="{{ s.domain }}" required> <input name="title" placeholder="New title (optional)"> <button class="secondary" name="action" value="update">Save</button></form></td>
+<td>{% if s.id != 1 %}<form class="row" method="post" action="/wordr-admin/network"><input type="hidden" name="_token" value="{{ csrf_token }}"><input type="hidden" name="id" value="{{ s.id }}">
+<input name="confirm" placeholder="Type host/folder" required> <button class="danger" name="action" value="delete">Delete permanently</button></form>{% endif %}</td></tr>{% endfor %}
+</table></div>
+<div class="card narrow"><h2>Add a site</h2>
+<form class="stack" method="post" action="/wordr-admin/network"><input type="hidden" name="_token" value="{{ csrf_token }}">
+  <div class="row"><input name="domain" placeholder="example.com" required> <input name="folder" placeholder="Folder (optional)"> <input name="title" placeholder="Site title"></div>
+  <button>Create site</button>
+</form>
+<p class="muted">Point each host name at this server. A folder puts the site at host/folder.</p></div>
+<h2>Network plugins</h2>
+<div class="table-wrap"><table>{% for p in plugins %}<tr><td class="title-cell">{{ p.name }}</td><td class="right">
+<form class="inline" method="post" action="/wordr-admin/network"><input type="hidden" name="_token" value="{{ csrf_token }}"><input type="hidden" name="slug" value="{{ p.slug }}">
+<button class="secondary" name="action" value="{{ "deactivate" if p.slug in network_plugins else "activate" }}">{{ "Deactivate everywhere" if p.slug in network_plugins else "Activate on every site" }}</button></form>
+</td></tr>{% else %}<tr><td class="empty">No plugins installed.</td></tr>{% endfor %}</table></div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "layout.html" %}
+{% block title %}Theme editor{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Edit theme: {{ theme }}</h1></div></header>
+<div class="tabs">{% for f in files %}<a class="{{ "active" if f == file else "" }}" href="/wordr-admin/theme-editor?theme={{ theme }}&file={{ f }}">{{ f }}</a>{% endfor %}</div>
+<form class="card stack" method="post" action="/wordr-admin/theme-editor">
+  <input type="hidden" name="_token" value="{{ csrf_token }}">
+  <input type="hidden" name="theme" value="{{ theme }}">
+  <label>File (type a new name to create a template)<input name="file" value="{{ file }}" required></label>
+  <textarea class="wide" name="source" rows="28" spellcheck="false">{{ source }}</textarea>
+  <button>Save</button>
+</form>
+{% endblock %}

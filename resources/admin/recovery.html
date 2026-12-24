@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Password ‹ WordR</title>
+<style>
+{% include "admin.css" %}
+</style>
+</head>
+<body class="auth">
+<form method="post" action="/wordr-login/{{ step }}">
+  <span class="logo">W</span>
+  <h1>{{ "New password" if step == "reset" else "Lost password" }}</h1>
+  {% if message %}<p>{{ message }}</p>{% endif %}
+  <input type="hidden" name="_token" value="{{ csrf_token }}">
+  {% if step == "reset" %}
+  <input type="hidden" name="login" value="{{ login }}">
+  <input type="hidden" name="key" value="{{ key }}">
+  <label>New password<input type="password" name="pwd" minlength="8" required autofocus></label>
+  <button>Save password</button>
+  {% else %}
+  <label>Username or email<input name="log" required autofocus></label>
+  <button>Email me a link</button>
+  {% endif %}
+  <p><a href="/wordr-login">Back to log in</a></p>
+</form>
+</body>
+</html>

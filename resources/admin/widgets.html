@@ -1,0 +1,17 @@
+{% extends "layout.html" %}
+{% block title %}Widgets{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Widgets</h1><p>Small blocks shown in the theme’s sidebars and footer.</p></div></header>
+{% for s in sidebars %}
+<h2>{{ s.label }}</h2>
+<div class="table-wrap"><table>{% for w in s.widgets or [] %}<tr><td><span class="badge">{{ w.kind }}</span></td><td class="title-cell">{{ w.title }}</td><td class="muted">{{ w.content }}</td><td class="right">
+<form class="inline" method="post" action="/wordr-admin/widgets"><input type="hidden" name="_token" value="{{ csrf_token }}"><input type="hidden" name="sidebar" value="{{ s.id }}"><input type="hidden" name="index" value="{{ loop.index0 }}">
+<button class="link" name="action" value="up">Up</button><button class="link danger" name="action" value="remove">Remove</button></form></td></tr>{% else %}<tr><td class="empty">No widgets here.</td></tr>{% endfor %}</table></div>
+<div class="card narrow"><form class="stack" method="post" action="/wordr-admin/widgets"><input type="hidden" name="_token" value="{{ csrf_token }}"><input type="hidden" name="sidebar" value="{{ s.id }}">
+  <div class="row"><select name="kind">{% for k in kinds %}<option value="{{ k[0] }}">{{ k[1] }}</option>{% endfor %}</select>
+  <input name="title" placeholder="Title"></div>
+  <textarea class="wide" name="content" rows="3" placeholder="Text or HTML, or how many items to list"></textarea>
+  <button name="action" value="add">Add widget</button>
+</form></div>
+{% endfor %}
+{% endblock %}

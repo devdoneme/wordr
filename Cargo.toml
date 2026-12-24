@@ -1,0 +1,41 @@
+[package]
+name = "wordr"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "A WordPress-style CMS written in Rust on Laravel for Rust"
+publish = false
+
+# Keep `app` as the library name when renaming the package.
+[lib]
+name = "app"
+
+[dependencies]
+laravel-rust = { version = "0.5", default-features = false, features = ["minijinja", "database-sqlite", "database-mysql"] }
+ammonia = "4"
+base64 = "0.22"
+bcrypt = "0.17"
+getrandom = "0.3"
+hmac = "0.12"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+md-5 = "0.10"
+mimalloc = "0.1"
+minijinja = "2"
+rhai = { version = "1", features = ["sync", "serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+roxmltree = "0.20"
+sha2 = "0.10"
+tokio = { version = "1", features = ["fs", "io-util", "macros"] }
+toml = "0.8"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+tracing = "0.1"
+
+# Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[dev-dependencies]

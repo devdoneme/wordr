@@ -1,0 +1,20 @@
+name = "__NAME__"
+description = "A WordR theme."
+version = "1.0.0"
+author = ""
+# parent = "default"
+
+# What Appearance → Customize offers. Templates read `custom.<id>`.
+[[settings]]
+id = "accent"
+label = "Accent color"
+type = "color"
+default = "#2271b1"
+var = "--accent"
+
+[[settings]]
+id = "text"
+label = "Text color"
+type = "color"
+default = "#1d2327"
+var = "--text"

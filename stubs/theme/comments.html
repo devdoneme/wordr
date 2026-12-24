@@ -1,0 +1,24 @@
+<section id="comments">
+  {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+  {% if comments %}<h3>Comments ({{ comments|length }})</h3>{% endif %}
+  {% for comment in comments %}
+  <div class="comment{% if comment.parent %} reply{% endif %}" id="comment-{{ comment.id }}">
+    <p class="meta"><strong>{{ comment.author }}</strong> · {{ comment.date }}</p>
+    {{ comment.content|safe }}
+  </div>
+  {% endfor %}
+  {% if post.comments_open %}
+  <h3>Leave a reply</h3>
+  <form method="post" action="/wordr-comments-post">
+    <input type="hidden" name="_token" value="{{ csrf_token }}">
+    <input type="hidden" name="comment_post_id" value="{{ post.id }}">
+    <p class="hp"><input name="website" tabindex="-1" autocomplete="off"></p>
+    {% if not user %}
+    <p><input name="author" placeholder="Name" required maxlength="245"></p>
+    <p><input type="email" name="email" placeholder="Email" required maxlength="100"></p>
+    {% endif %}
+    <p><textarea name="content" rows="5" required maxlength="65000"></textarea></p>
+    <p><button type="submit">Post comment</button></p>
+  </form>
+  {% endif %}
+</section>

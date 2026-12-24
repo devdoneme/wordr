@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="{{ site.language }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if title %}{{ title }} – {% endif %}{{ site.name }}</title>
+<link rel="stylesheet" href="{{ theme_url }}/style.css">
+<link rel="alternate" type="application/rss+xml" title="{{ site.name }}" href="/feed">
+{{ wordr_head }}
+</head>
+<body class="{{ body_class }}">
+<div class="wrap">
+<header class="site">
+  <h1><a href="/">{{ site.name }}</a></h1>
+  <p class="muted">{{ site.description }}</p>
+  <nav>
+    <a href="/">Home</a>
+    {% for item in menu %}<span class="item"><a href="{{ item.url }}">{{ item.title }}</a>{% if item.children %}<span class="sub">{% for child in item.children %}<a href="{{ child.url }}">{{ child.title }}</a>{% endfor %}</span>{% endif %}</span>{% endfor %}
+  </nav>
+  <form action="/" method="get"><input type="search" name="s" placeholder="Search…" value="{{ search_query }}"></form>
+</header>
+<main>

@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% block title %}Plugins{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Plugins</h1><p>Create one with <code>wordr create-plugin "My plugin"</code>.</p></div></header>
+{% if can_install %}<div class="card"><form class="row" method="post" action="/wordr-admin/install/plugin" enctype="multipart/form-data"><input type="hidden" name="_token" value="{{ csrf_token }}">
+  <strong>Install from a zip</strong> <input type="file" name="package" accept=".zip" required> <button class="secondary">Install</button> <span class="muted">Only install code you trust.</span>
+</form></div>{% endif %}
+<div class="tiles">
+{% for x in plugins %}<article class="card tile">
+  <div class="row"><strong>{{ x.name }}</strong>{% if x.version %}<span class="muted">{{ x.version }}</span>{% endif %}{% if x.slug in active %}<span class="badge on">Active</span>{% endif %}</div>
+  <div class="muted">{{ x.description }}{% if x.author %} — {{ x.author }}{% endif %}</div>
+  <div class="actions row"><form class="inline" method="post" action="/wordr-admin/plugins"><input type="hidden" name="_token" value="{{ csrf_token }}"><input type="hidden" name="slug" value="{{ x.slug }}">
+    <input type="hidden" name="active" value="{{ "0" if x.slug in active else "1" }}"><button class="{{ "secondary" if x.slug in active else "" }}">{{ "Deactivate" if x.slug in active else "Activate" }}</button></form>
+    {% if can_install %}<form class="inline" method="post" action="/wordr-admin/package/plugin"><input type="hidden" name="_token" value="{{ csrf_token }}"><input type="hidden" name="slug" value="{{ x.slug }}">
+      {% if x.update_uri %}<button class="link" name="action" value="update">Update</button>
+      <button class="link" name="action" value="{{ "auto-off" if "plugin:" ~ x.slug in auto else "auto-on" }}">{{ "Disable" if "plugin:" ~ x.slug in auto else "Enable" }} auto-update</button>{% endif %}
+      <button class="link danger" name="action" value="delete">Delete</button></form>{% endif %}</div>
+</article>{% else %}<p class="muted">No plugins installed.</p>{% endfor %}
+</div>
+{% endblock %}

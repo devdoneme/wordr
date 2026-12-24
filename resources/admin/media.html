@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% block title %}Media{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Media</h1><p>Images and files used in your content.</p></div></header>
+<div class="card"><form class="row" method="post" action="/wordr-admin/media" enctype="multipart/form-data"><input type="hidden" name="_token" value="{{ csrf_token }}">
+  <input type="file" name="file" required> <button>Upload</button>
+</form></div>
+<div class="grid">{% for f in files %}<a href="/wordr-admin/media/{{ f.id }}">{% if f.is_image %}<img src="{{ f.thumbnail }}" alt="{{ f.alt }}">{% endif %}<div>{{ f.title }}</div></a>{% endfor %}</div>
+{% if not files %}<p class="empty">No files yet.</p>{% endif %}
+{% endblock %}

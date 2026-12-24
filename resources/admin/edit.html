@@ -1,0 +1,80 @@
+{% extends "layout.html" %}
+{% block title %}Edit{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>{{ "Edit" if post.id else "Add new" }}</h1></div><div class=row>{% if url %}<a class="button secondary" href="{{ url }}" target="_blank">{{ "View" if post.status == "publish" else "Preview" }}</a>{% endif %}</div></header>
+<form method="post" action="{{ "/wordr-admin/post/" ~ post.id if post.id else "/wordr-admin/post-new" }}">
+  <input type="hidden" name="_token" value="{{ csrf_token }}">
+  <input type="hidden" name="post_type" value="{{ post.post_type }}">
+  <div class="columns">
+    <div>
+      <p style="margin-top:0"><input class="wide title-input" name="title" value="{{ post.title }}" placeholder="Title"></p>
+      <div id="editor" data-images='{{ images|tojson }}'></div>
+      <p><textarea class="wide" id="content" name="content" rows="18">{{ post.content }}</textarea></p>
+      <div class="card stack">
+        <label>Excerpt<textarea class="wide" name="excerpt" rows="3">{{ post.excerpt }}</textarea></label>
+      </div>
+      <div class="card stack" id="seo">
+        <h3>SEO <span class="badge {{ report.grade }}" id="seo-score">{{ report.score if report else "—" }}</span></h3>
+        <input type="hidden" name="seo_present" value="1"><input type="hidden" name="post_id" value="{{ post.id }}">
+        <label>Focus keyword<input class="wide" name="seo_keyword" value="{{ seo.keyword }}"></label>
+        <label>SEO title<input class="wide" name="seo_title" value="{{ seo.title }}" maxlength="300" placeholder="The post title is used when empty"></label>
+        <label>Meta description<textarea class="wide" name="seo_description" rows="2" maxlength="300" placeholder="The excerpt is used when empty">{{ seo.description }}</textarea></label>
+        <label class="check"><input type="checkbox" name="seo_noindex" value="1" {% if seo.noindex %}checked{% endif %}> Hide this entry from search engines</label>
+        <ul class="seo-checks" id="seo-checks">{% for c in report.checks if report %}<li class="{{ "ok" if c.ok else "no" }}">{{ c.message }}</li>{% endfor %}</ul>
+        <div><button type="button" class="secondary" id="seo-run" formaction="/wordr-admin/seo/check">Check SEO</button></div>
+      </div>
+      <div class="card">
+        <h3>Custom fields</h3>
+        {% for field in fields %}
+        <p class="row"><input name="meta_key[]" value="{{ field[0] }}"> <textarea name="meta_value[]" rows="1" cols="50">{{ field[1] }}</textarea></p>
+        {% endfor %}
+        <p class="row"><input name="meta_key[]" placeholder="New field name"> <textarea name="meta_value[]" rows="1" cols="50" placeholder="Value"></textarea></p>
+        <span class="hint">Clear a field name to delete it.</span>
+      </div>
+    </div>
+    <div>
+      <div class="card stack">
+        <label>Status<select class="wide" name="status">{% if post.status == "future" and can_publish %}<option selected>future</option>{% endif %}{% for s in (["draft", "pending", "publish", "private"] if can_publish else ["draft", "pending"]) %}<option {% if s == post.status %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+        {% if can_publish %}<label>Publish on ({{ timezone }})<input class="wide" type="datetime-local" step="1" name="publish_on" value="{{ publish_on }}"></label>{% endif %}
+        <label>Slug<input class="wide" name="slug" value="{{ post.slug }}"></label>
+        <label>Password<input class="wide" name="password" value="{{ password }}" autocomplete="off"></label>
+        <label class="check"><input type="checkbox" name="comment_status" value="open" {% if post.comment_status == "open" %}checked{% endif %}> Allow comments</label>
+        <button class="wide">Save</button>
+      </div>
+      {% if images or taxonomies %}<div class="card stack">
+        {% if images %}<label>Featured image<select class="wide" name="thumbnail"><option value="0">None</option>{% for i in images %}<option value="{{ i.id }}" {% if i.id == thumbnail %}selected{% endif %}>{{ i.title }}</option>{% endfor %}</select></label>{% endif %}
+        {% for t in taxonomies %}
+        {% if t.hierarchical %}
+        <div><strong>{{ t.label }}</strong><br>{% for c in t.terms %}<label class="check" style="margin-right:12px"><input type="checkbox" name="terms[]" value="{{ c.taxonomy_id }}" {% if c.taxonomy_id in selected %}checked{% endif %}> {{ c.name }}</label> {% endfor %}</div>
+        {% else %}
+        <label>{{ t.label }} (comma separated)<input type="hidden" name="typed_taxonomies[]" value="{{ t.name }}"><input class="wide" name="typed[]" value="{{ t.typed }}"></label>
+        {% endif %}
+        {% endfor %}
+      </div>{% endif %}
+      {% if not images and thumbnail %}<input type="hidden" name="thumbnail" value="{{ thumbnail }}">{% endif %}
+    </div>
+  </div>
+</form>
+{% if revisions %}
+<h2>Revisions</h2>
+<div class="table-wrap"><table>{% for r in revisions %}<tr><td>{{ r[1] }}</td><td>{{ r[2] }}</td><td class="right">
+<form class="inline" method="post" action="/wordr-admin/post/{{ post.id }}/revisions/{{ r[0] }}"><input type="hidden" name="_token" value="{{ csrf_token }}"><button class="link">Restore</button></form></td></tr>{% endfor %}</table></div>
+{% endif %}
+<script src="/wordr-admin/editor.js"></script>
+<script>
+// The server scores what is typed, so there is one set of rules.
+const run = document.getElementById('seo-run'), entry = run.form;
+let waiting;
+async function check() {
+  const response = await fetch(run.getAttribute('formaction'), { method: 'POST', body: new URLSearchParams(new FormData(entry)) });
+  if (!response.ok) return;
+  const report = await response.json();
+  const score = document.getElementById('seo-score');
+  score.textContent = report.score;
+  score.className = 'badge ' + report.grade;
+  document.getElementById('seo-checks').replaceChildren(...report.checks.map((c) => Object.assign(document.createElement('li'), { className: c.ok ? 'ok' : 'no', textContent: c.message })));
+}
+run.addEventListener('click', check);
+entry.addEventListener('input', () => { clearTimeout(waiting); waiting = setTimeout(check, 700); });
+</script>
+{% endblock %}
