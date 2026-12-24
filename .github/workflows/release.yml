@@ -1,0 +1,23 @@
+# Creates the GitHub release for the newest version in CHANGELOG.md, once.
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md, .github/workflows/release.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(awk '/^## v/ { print $2; exit }' CHANGELOG.md)
+          awk '/^## v/ { n++; next } n == 1' CHANGELOG.md > notes.md
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "WordR $tag" --notes-file notes.md

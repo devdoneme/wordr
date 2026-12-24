@@ -1,0 +1,33 @@
+# Creates the GitLab release for the newest version in CHANGELOG.md.
+stages: [prepare, release]
+
+.on_changelog:
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [CHANGELOG.md, .gitlab-ci.yml]
+
+version:
+  extends: .on_changelog
+  stage: prepare
+  image: alpine:3.20
+  script:
+    - echo "TAG=$(awk '/^## v/ { print $2; exit }' CHANGELOG.md)" > version.env
+    - awk '/^## v/ { n++; next } n == 1' CHANGELOG.md > notes.md
+  artifacts:
+    paths: [notes.md]
+    reports:
+      dotenv: version.env
+
+release:
+  extends: .on_changelog
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs: [version]
+  # The release is already there when only the notes of an old version change.
+  allow_failure: true
+  script:
+    - echo "Releasing $TAG"
+  release:
+    tag_name: $TAG
+    name: WordR $TAG
+    description: notes.md
