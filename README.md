@@ -257,3 +257,10 @@ template and widget values. Known differences:
 - Pingbacks and trackbacks.
 - Gutenberg's theme blocks and block themes; the site editor uses WordR's own blocks.
 - Byte-for-byte REST API compatibility with WordPress.
+
+## License
+
+Copyright (c) 2026 devdone (`devdoneme@gmail.com`). All Rights Reserved.
+
+This software is licensed for **use only**. Selling, reselling, commercial exploitation, or redistribution in any form is strictly prohibited without prior written permission. See [LICENSE.md](LICENSE.md) for full terms.
+
