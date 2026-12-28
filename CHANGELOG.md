@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.0 (2026-12-28)
+
+- Language choice in Settings lists 33 languages, from Français and Deutsch to Tiếng Việt and 简体中文.
+  Only Tiếng Việt has translated admin and theme text; the others keep English text and set `<html lang>`.
+
 ## v0.2.1 (2026-12-28)
 
 - Every page names its `og:image`: the page's image, else the site's default image in SEO settings,

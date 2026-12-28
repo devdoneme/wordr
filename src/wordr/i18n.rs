@@ -7,7 +7,46 @@ use std::sync::LazyLock;
 
 use super::options;
 
-pub const LANGUAGES: [(&str, &str); 2] = [("en_US", "English"), ("vi", "Tiếng Việt")];
+/// Language codes and their names in the language itself, as shown in Settings.
+/// Only `vi` has a translation file; the others keep English admin text.
+pub const LANGUAGES: &[(&str, &str)] = &[
+    ("en_US", "English"),
+    ("vi", "Tiếng Việt"),
+    ("bg_BG", "Български"),
+    ("bn_BD", "বাংলা"),
+    ("cs_CZ", "Čeština"),
+    ("da_DK", "Dansk"),
+    ("de_DE", "Deutsch"),
+    ("el", "Ελληνικά"),
+    ("es_ES", "Español"),
+    ("fi", "Suomi"),
+    ("fil", "Filipino"),
+    ("fr_FR", "Français"),
+    ("hi_IN", "हिन्दी"),
+    ("hr", "Hrvatski"),
+    ("hu_HU", "Magyar"),
+    ("id_ID", "Bahasa Indonesia"),
+    ("it_IT", "Italiano"),
+    ("ja", "日本語"),
+    ("km", "ភាសាខ្មែរ"),
+    ("ko_KR", "한국어"),
+    ("ms_MY", "Bahasa Melayu"),
+    ("my_MM", "မြန်မာဘာသာ"),
+    ("nb_NO", "Norsk bokmål"),
+    ("nl_NL", "Nederlands"),
+    ("pl_PL", "Polski"),
+    ("pt_BR", "Português do Brasil"),
+    ("pt_PT", "Português"),
+    ("ro_RO", "Română"),
+    ("ru_RU", "Русский"),
+    ("sk_SK", "Slovenčina"),
+    ("sv_SE", "Svenska"),
+    ("th", "ไทย"),
+    ("tr_TR", "Türkçe"),
+    ("uk", "Українська"),
+    ("zh_CN", "简体中文"),
+    ("zh_TW", "繁體中文"),
+];
 
 static VI: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../resources/lang/vi.json")).expect("resources/lang/vi.json")
