@@ -7,6 +7,7 @@ pub fn routes(route: &mut Router) {
     route.get("/", front::home);
     route.get("/feed", front::feed);
     route.get("/sitemap.xml", seo::sitemap);
+    route.get("/wordr-og.png", seo::default_image);
     route.get("/robots.txt", seo::robots);
     route.get("/category/{*slug}", front::category);
     route.get("/tag/{slug}", front::tag);

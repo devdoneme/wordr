@@ -242,10 +242,16 @@ pub async fn head(page: Head) -> laravel::Result<String> {
         return Ok(head);
     }
 
+    // og:image is always named: the page's image, else the site's default, else WordR's own.
     let image = if page.image.is_empty() {
         options::get_or("seo_default_image", "").await?
     } else {
         page.image
+    };
+    let image = if image.is_empty() {
+        "/wordr-og.png".to_owned()
+    } else {
+        image
     };
     let image = absolute(&options::get_or("home", "").await?, &image);
 

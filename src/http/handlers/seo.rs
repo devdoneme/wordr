@@ -49,6 +49,17 @@ pub async fn sitemap() -> laravel::Result<Response> {
         .with_header("content-type", "application/xml; charset=utf-8"))
 }
 
+/// The image that `og:image` names when a page and the site have none.
+const DEFAULT_IMAGE: &[u8] = include_bytes!("../../../resources/seo/default-og.png");
+
+pub async fn default_image() -> Response {
+    DEFAULT_IMAGE
+        .to_vec()
+        .into_response()
+        .with_header("content-type", "image/png")
+        .with_header("cache-control", "public, max-age=86400")
+}
+
 /// Never lists the admin, whose address may be a secret.
 pub async fn robots() -> laravel::Result<Response> {
     let text = if seo::hidden().await? {

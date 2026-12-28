@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1 (2026-12-28)
+
+- Every page names its `og:image`: the page's image, else the site's default image in SEO settings,
+  else WordR's own image at `/wordr-og.png`. Pages without a picture had no `og:image` before.
+
 ## v0.2.0 (2026-12-28)
 
 - Theme layouts: one column, two columns with the sidebar on the left or on the right, or three columns,
