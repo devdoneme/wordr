@@ -1,0 +1,26 @@
+</div>
+{% if custom.layout and custom.layout != 'one-column' %}<aside class="layout-side-1">{% if widgets["sidebar-1"] %}{{ widgets["sidebar-1"] }}{% endif %}</aside>{% if custom.layout == 'three' %}<aside class="layout-side-2">{% if widgets["sidebar-2"] %}{{ widgets["sidebar-2"] }}{% endif %}</aside>{% endif %}{% endif %}
+</main>
+<footer class="site">
+<div class="wrap foot">
+  <div class="foot-brand">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>{{ site.name }}</a>
+    <p>{{ custom.tagline or site.description or "Hướng dẫn bán hàng thực tế cho cửa hàng Việt Nam." }}</p>
+  </div>
+  <div class="foot-col">
+    {% if menus.footer %}<nav>{% for item in menus.footer %}<a href="{{ item.url }}">{{ item.title }}</a>{% endfor %}</nav>{% endif %}
+    {% if categories %}<p>{% for c in categories %}<a href="/category/{{ c.slug }}">{{ c.name }}</a>{% endfor %}</p>{% endif %}
+    {% if widgets["sidebar-1"] and (custom.layout or 'one-column') == 'one-column' %}<aside>{{ widgets["sidebar-1"] }}</aside>{% endif %}
+    {{ do_action("sidebar") }}
+    {% if widgets["footer-1"] %}<div>{{ widgets["footer-1"] }}</div>{% endif %}
+  </div>
+  <div class="foot-cta">
+    <p>Muốn quản lý bán hàng tại quầy và website trên một kho?</p>
+    <a class="btn cta" href="{{ custom.cta_url or 'https://pos.taodon.app' }}" target="_blank" rel="noopener">{{ custom.cta_text or 'Dùng thử Taodon POS' }}</a>
+  </div>
+  <p class="copy">© {{ site.name }} · Powered by WordR</p>
+</div>
+</footer>
+{{ wordr_footer }}
+</body>
+</html>

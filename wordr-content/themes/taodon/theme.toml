@@ -1,0 +1,73 @@
+name = "Taodon"
+description = "Giao diện sạch cho bài viết hướng dẫn bán hàng, có khối giới thiệu và nút dùng thử rõ ràng."
+version = "1.0.0"
+author = "Taodon"
+
+[[settings]]
+id = "accent"
+label = "Màu nhấn"
+type = "color"
+default = "#0f766e"
+var = "--accent"
+
+[[settings]]
+id = "accent2"
+label = "Màu nhấn phụ"
+type = "color"
+default = "#1d4ed8"
+var = "--accent2"
+
+[[settings]]
+id = "background"
+label = "Màu nền"
+type = "color"
+default = "#f6f8fb"
+var = "--bg"
+
+[[settings]]
+id = "text"
+label = "Màu chữ"
+type = "color"
+default = "#0f172a"
+var = "--text"
+
+[[settings]]
+id = "font"
+label = "Phông chữ"
+type = "select"
+default = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+var = "--font"
+options = [['Hệ thống (sans serif)', 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'], ['Serif', 'Georgia, "Times New Roman", serif'], ['Inter (Google)', '"Inter", system-ui, sans-serif'], ['Be Vietnam Pro (Google)', '"Be Vietnam Pro", system-ui, sans-serif']]
+
+[[settings]]
+id = "width"
+label = "Độ rộng nội dung"
+type = "select"
+default = '1120px'
+var = "--width"
+options = [['Hẹp', '960px'], ['Vừa', '1120px'], ['Rộng', '1240px']]
+
+[[settings]]
+id = "tagline"
+label = "Câu giới thiệu trang chủ"
+type = "text"
+default = "Hướng dẫn bán hàng thực tế cho cửa hàng Việt Nam."
+
+[[settings]]
+id = "cta_text"
+label = "Chữ trên nút dùng thử"
+type = "text"
+default = "Dùng thử Taodon POS"
+
+[[settings]]
+id = "cta_url"
+label = "Đường dẫn nút dùng thử"
+type = "text"
+default = "https://pos.taodon.app"
+
+[[settings]]
+id = "layout"
+label = "Bố cục"
+type = "select"
+default = "one-column"
+options = [['Một cột', 'one-column'], ['Hai cột, sidebar bên trái', 'two-left'], ['Hai cột, sidebar bên phải', 'two-right'], ['Ba cột', 'three']]

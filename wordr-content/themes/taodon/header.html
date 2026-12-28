@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="{{ site.language }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if title %}{{ title }} | {% endif %}{{ site.name }}</title>
+<link rel="stylesheet" href="{{ theme_url }}/style.css">
+<link rel="alternate" type="application/rss+xml" title="{{ site.name }}" href="/feed">
+{{ wordr_head }}
+</head>
+<body class="{{ body_class }}">
+<header class="site">
+<div class="wrap topbar">
+  <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>{{ site.name }}</a>
+  <nav class="menu">
+    <a href="/">Trang chủ</a>
+    {% for item in menu %}<span class="item"><a href="{{ item.url }}">{{ item.title }}</a>{% if item.children %}<span class="sub">{% for child in item.children %}<a href="{{ child.url }}">{{ child.title }}</a>{% endfor %}</span>{% endif %}</span>{% endfor %}
+  </nav>
+  <div class="actions">
+    <form action="/" method="get" class="search"><input type="search" name="s" placeholder="Tìm bài viết" value="{{ search_query }}" aria-label="Tìm bài viết"></form>
+    <a class="btn cta" href="{{ custom.cta_url or 'https://pos.taodon.app' }}" target="_blank" rel="noopener">{{ custom.cta_text or 'Dùng thử Taodon POS' }}</a>
+  </div>
+</div>
+</header>
+<main class="layout-{{ custom.layout or 'one-column' }}">
+<div class="layout-content">

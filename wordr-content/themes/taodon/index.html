@@ -1,0 +1,33 @@
+{% include "header.html" %}
+{% if body_class == "home" and not pagination.newer %}
+<section class="hero">
+  <div class="wrap hero-inner">
+    <p class="eyebrow">Blog Taodon</p>
+    <h1>{{ site.name }}</h1>
+    <p class="lead">{{ custom.tagline or site.description or "Hướng dẫn bán hàng thực tế cho cửa hàng Việt Nam." }}</p>
+    <div class="hero-actions">
+      <a class="btn cta" href="{{ custom.cta_url or 'https://pos.taodon.app' }}" target="_blank" rel="noopener">{{ custom.cta_text or 'Dùng thử Taodon POS' }}</a>
+      <a class="btn ghost" href="#bai-viet">Đọc bài viết</a>
+    </div>
+  </div>
+</section>
+{% endif %}
+<div class="wrap" id="bai-viet">
+{% if archive_title %}<h2 class="section-title">{{ archive_title }}</h2>{% endif %}
+<div class="cards">
+{% for post in posts %}
+  <article class="card">
+    {% if post.thumbnail %}<a class="thumb" href="{{ post.url }}"><img src="{{ post.thumbnail.large }}" alt="{{ post.thumbnail.alt }}" loading="lazy"></a>{% endif %}
+    <p class="meta">{{ post.date }} · {{ post.author }}</p>
+    <h2><a href="{{ post.url }}">{{ post.title }}</a></h2>
+    <p class="excerpt">{{ post.excerpt }}</p>
+    <a class="more" href="{{ post.url }}">Đọc tiếp <span aria-hidden="true">→</span></a>
+  </article>
+{% else %}<p class="empty">Chưa có bài viết nào.</p>{% endfor %}
+</div>
+<nav class="pagination">
+  <span>{% if pagination.newer %}<a class="btn ghost" href="{{ pagination.newer }}">← Bài mới hơn</a>{% endif %}</span>
+  <span>{% if pagination.older %}<a class="btn ghost" href="{{ pagination.older }}">Bài cũ hơn →</a>{% endif %}</span>
+</nav>
+</div>
+{% include "footer.html" %}
