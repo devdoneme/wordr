@@ -81,7 +81,7 @@ pub async fn create(author_id: i64, email: &str) -> laravel::Result<()> {
     }
 
     if menus::assigned("primary").await? == 0 {
-        let menu = terms::ensure("nav_menu", "Primary").await?;
+        let menu = terms::ensure("nav_menu", "Main menu").await?;
 
         for (order, (id, title)) in created.iter().enumerate() {
             menus::add_item(menu, title, menus::Target::Post(*id), 0, order as i64, author_id).await?;
@@ -91,7 +91,7 @@ pub async fn create(author_id: i64, email: &str) -> laravel::Result<()> {
     }
 
     if menus::assigned("footer").await? == 0 {
-        let menu = terms::ensure("nav_menu", "Footer").await?;
+        let menu = terms::ensure("nav_menu", "Footer menu").await?;
 
         for (order, (id, title)) in created.iter().enumerate() {
             if matches!(*title, "Privacy Policy" | "Terms of Service" | "Contact") {

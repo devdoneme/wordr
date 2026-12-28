@@ -30,7 +30,7 @@ label = "Font"
 type = "select"
 default = 'system-ui, -apple-system, "Segoe UI", sans-serif'
 var = "--font"
-options = [['Sans serif', 'system-ui, -apple-system, "Segoe UI", sans-serif'], ['Serif', 'Georgia, "Times New Roman", serif'], ['Monospace', 'ui-monospace, Menlo, monospace']]
+options = [['Sans serif', 'system-ui, -apple-system, "Segoe UI", sans-serif'], ['Serif', 'Georgia, "Times New Roman", serif'], ['Monospace', 'ui-monospace, Menlo, monospace'], ['Inter (Google)', '"Inter", system-ui, sans-serif'], ['Roboto (Google)', '"Roboto", system-ui, sans-serif'], ['Open Sans (Google)', '"Open Sans", system-ui, sans-serif'], ['Poppins (Google)', '"Poppins", system-ui, sans-serif'], ['Montserrat (Google)', '"Montserrat", system-ui, sans-serif'], ['Merriweather (Google)', '"Merriweather", Georgia, serif'], ['Playfair Display (Google)', '"Playfair Display", Georgia, serif'], ['Lora (Google)', '"Lora", Georgia, serif']]
 
 [[settings]]
 id = "width"

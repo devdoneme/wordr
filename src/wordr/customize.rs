@@ -106,14 +106,39 @@ pub async fn save(theme: &str, input: &BTreeMap<String, String>) -> laravel::Res
     .await
 }
 
+/// The Google Fonts family a font option names: a stack whose first family is
+/// quoted, such as `"Inter", system-ui, sans-serif`. System stacks are not.
+fn google_family(value: &str) -> Option<&str> {
+    let (family, _) = value.trim_start().strip_prefix('"')?.split_once('"')?;
+    let plain = !family.is_empty() && family.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ');
+
+    plain.then_some(family)
+}
+
+/// The `@import` that loads a chosen Google font. It must come first in the
+/// style block, and it is the only request a visitor's browser makes to Google.
+fn google_import(family: &str) -> String {
+    format!(
+        "@import url('https://fonts.googleapis.com/css2?family={}:wght@400;700&display=swap');",
+        family.replace(' ', "+")
+    )
+}
+
 /// The style block for the page head. Untouched settings add nothing, so the
 /// theme's style sheet stays in charge.
 pub fn style(settings: &[Setting], values: &BTreeMap<String, String>) -> String {
+    let changed = |setting: &Setting| values.get(&setting.id).filter(|value| **value != setting.default);
+    let imports: String = settings
+        .iter()
+        .filter(|setting| setting.var.as_deref() == Some("--font"))
+        .filter_map(|setting| google_family(changed(setting)?))
+        .map(google_import)
+        .collect();
     let variables: String = settings
         .iter()
         .filter_map(|setting| {
             let var = setting.var.as_deref()?;
-            let value = values.get(&setting.id).filter(|value| **value != setting.default)?;
+            let value = changed(setting)?;
             let named = var.starts_with("--") && var.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
 
             named.then(|| format!("{var}: {value}; "))
@@ -126,10 +151,10 @@ pub fn style(settings: &[Setting], values: &BTreeMap<String, String>) -> String 
         format!(":root {{ {variables}}}\n")
     };
 
-    if root.is_empty() && extra.is_empty() {
+    if imports.is_empty() && root.is_empty() && extra.is_empty() {
         String::new()
     } else {
-        format!("<style>{root}{extra}</style>")
+        format!("<style>{imports}{root}{extra}</style>")
     }
 }
 
@@ -182,5 +207,26 @@ mod tests {
 
         assert!(css.contains("--accent: #ff0000; --width: 900px;"));
         assert_eq!(css.matches('<').count(), 2, "only the style element's own tags: {css}");
+    }
+
+    #[test]
+    fn only_a_quoted_first_family_loads_from_google() {
+        assert_eq!(google_family(r#""Playfair Display", Georgia, serif"#), Some("Playfair Display"));
+        assert_eq!(google_family("Georgia, \"Times New Roman\", serif"), None);
+        assert_eq!(google_family("system-ui, sans-serif"), None);
+        assert_eq!(google_family(r#""Bad;}", serif"#), None);
+
+        let settings = [Setting {
+            id: "font".into(),
+            default: "system-ui, sans-serif".into(),
+            var: Some("--font".into()),
+            ..Setting::default()
+        }];
+        let values = BTreeMap::from([("font".to_owned(), r#""Playfair Display", serif"#.to_owned())]);
+        let css = style(&settings, &values);
+
+        assert!(css.starts_with(
+            "<style>@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&display=swap');:root {"
+        ));
     }
 }
