@@ -21,14 +21,33 @@ async fn id_of(title: &str) -> i64 {
 async fn a_fresh_site_has_the_usual_pages_in_its_menus(app: Application) {
     install(&app).await;
 
-    for (path, text) in [
-        ("/about", "Tell your visitors who you are"),
-        ("/contact", "Questions, feedback or partnership ideas?"),
-        ("/faq", "How do I get started?"),
-        ("/privacy-policy", "What information we collect"),
-        ("/terms-of-service", "Using this site"),
+    // The starter pages are drafts, so visitors do not see them and the menus stay empty.
+    app.get("/about").await.assert_status(404);
+    let html = app.get("/").await.assert_ok().text();
+    assert!(!html.contains(">About</a>"), "a draft must not be in the menus");
+
+    // The owner publishes them from the admin once reviewed.
+    let admin = login(&app, "admin").await;
+    for (title, text) in [
+        ("About", "Tell your visitors who you are"),
+        ("Contact", "Questions, feedback or partnership ideas?"),
+        ("FAQ", "How do I get started?"),
+        ("Privacy Policy", "What information we collect"),
+        ("Terms of Service", "Using this site"),
     ] {
-        app.get(path).await.assert_ok().assert_see(text);
+        let id = id_of(title).await;
+        app.post(at(&admin, &format!("/wordr-admin/post/{id}")))
+            .with_cookies_from(&admin)
+            .form([
+                ("post_type", "page"),
+                ("title", title),
+                ("content", text),
+                ("status", "publish"),
+            ])
+            .await
+            .assert_redirect();
+        let slug = title.to_lowercase().replace(' ', "-");
+        app.get(format!("/{slug}")).await.assert_ok().assert_see(text);
     }
 
     // Every theme prints the header menu and the footer menu, so the pages show up in each.
@@ -49,17 +68,13 @@ async fn a_fresh_site_serves_posts_pages_and_feed(app: Application) {
     app.get("/")
         .await
         .assert_ok()
-        .assert_see("Hello world!")
-        .assert_see("About");
+        .assert_see("Hello world!");
     app.get("/hello-world")
         .await
         .assert_ok()
         .assert_see("Welcome to WordR")
         .assert_see("Uncategorized");
-    app.get("/about")
-        .await
-        .assert_ok()
-        .assert_see("Tell your visitors who you are");
+    app.get("/about").await.assert_status(404);
     app.get("/?p=1").await.assert_ok().assert_see("Welcome to WordR");
     app.get("/category/uncategorized")
         .await
@@ -237,7 +252,7 @@ async fn the_rest_api_reads_publicly_and_writes_with_an_app_password(app: Applic
     app.get("/wordr-json/wordr/v2/pages")
         .await
         .assert_ok()
-        .assert_see("about");
+        .assert_dont_see("about");
     app.get("/wordr-json/wordr/v2/users")
         .await
         .assert_ok()

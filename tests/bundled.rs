@@ -68,7 +68,8 @@ async fn bundled_themes_and_plugins_render(app: Application) {
             .assert_ok()
             .assert_see("Heads up")
             .assert_see("Leave a reply");
-        app.get("/about").await.assert_ok().assert_see("Tell your visitors who you are");
+        // The starter pages are drafts until the owner publishes them.
+        app.get("/about").await.assert_status(404);
         app.get("/category/uncategorized").await.assert_ok().assert_see("Kit");
         app.get("/nothing-here").await.assert_status(404);
     }
