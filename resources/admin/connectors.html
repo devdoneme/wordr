@@ -1,0 +1,45 @@
+{% extends "layout.html" %}
+{% block title %}Connectors{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Connectors</h1><p>Keys that other systems use to connect to this site, so they never need an administrator's username and password. Each key has a scope. You can turn a key off, renew it, or delete it.</p></div></header>
+
+{% if new_key %}
+<div class="card narrow stack"><h2>Your new key</h2>
+  <p>Copy it now. WordR does not show it again.</p>
+  <code class="wide">{{ new_key }}</code>
+  <p class="hint">Give it to the other system with the login <strong>{{ me.login }}</strong>, as Basic authentication over HTTPS.</p>
+</div>
+{% endif %}
+
+<div class="card"><h2>New connector</h2>
+<form class="row" method="post" action="/wordr-admin/connectors"><input type="hidden" name="_token" value="{{ csrf_token }}">
+  <input name="name" placeholder="Name, e.g. Magento Analytics" required>
+  <select name="scope">{% for s in scopes %}<option value="{{ s.name }}">{{ s.label }}</option>{% endfor %}</select>
+  <button>Generate key</button>
+</form></div>
+
+<div class="table-wrap"><table>
+  <tr><th>Name</th><th>Scope</th><th>Status</th><th>Created</th><th></th></tr>
+  {% for c in connectors %}
+  <tr>
+    <td colspan="5" style="padding:0">
+      <form class="row" method="post" action="/wordr-admin/connectors/{{ c.uuid }}" style="padding:10px 12px;margin:0">
+        <input type="hidden" name="_token" value="{{ csrf_token }}">
+        <input name="name" value="{{ c.name }}" required>
+        <select name="scope">{% for s in scopes %}<option value="{{ s.name }}" {% if s.name == c.scope %}selected{% endif %}>{{ s.label }}</option>{% endfor %}</select>
+        <label><input type="checkbox" name="enabled" {% if c.enabled %}checked{% endif %}> Enabled</label>
+        <span class="muted">Created {{ c.created }}</span>
+        <button>Save</button>
+      </form>
+      <div class="row" style="padding:0 12px 10px;margin:0">
+        <form class="inline" method="post" action="/wordr-admin/connectors/{{ c.uuid }}/renew"><input type="hidden" name="_token" value="{{ csrf_token }}"><button class="link">Re-authenticate</button></form>
+        <form class="inline" method="post" action="/wordr-admin/connectors/{{ c.uuid }}/delete"><input type="hidden" name="_token" value="{{ csrf_token }}"><button class="link danger">Delete</button></form>
+        <span class="badge">{{ c.scope_label }}</span>
+      </div>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="muted">No connectors yet.</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

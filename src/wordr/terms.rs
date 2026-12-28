@@ -59,26 +59,33 @@ pub async fn ensure(taxonomy: &str, name: &str) -> laravel::Result<i64> {
         return Ok(term.taxonomy_id);
     }
 
-    let term_id = crate::wordr::sql("INSERT INTO wordr_terms (name, slug) VALUES (?, ?)")?.bind(name).bind(&slug)
+    let term_id = crate::wordr::sql("INSERT INTO wordr_terms (name, slug) VALUES (?, ?)")?
+        .bind(name)
+        .bind(&slug)
         .new_id()
-    .await?;
+        .await?;
 
-    crate::wordr::sql("INSERT INTO wordr_term_taxonomy (term_id, taxonomy, description) VALUES (?, ?, '')")?.bind(term_id).bind(taxonomy)
+    crate::wordr::sql("INSERT INTO wordr_term_taxonomy (term_id, taxonomy, description) VALUES (?, ?, '')")?
+        .bind(term_id)
+        .bind(taxonomy)
         .new_id()
         .await
 }
 
 pub async fn delete(taxonomy_id: i64) -> laravel::Result<()> {
     let term_id =
-        crate::wordr::sql("SELECT CAST(term_id AS SIGNED) FROM wordr_term_taxonomy WHERE term_taxonomy_id = ?")?.bind(taxonomy_id)
+        crate::wordr::sql("SELECT CAST(term_id AS SIGNED) FROM wordr_term_taxonomy WHERE term_taxonomy_id = ?")?
+            .bind(taxonomy_id)
             .scalar::<i64>()
             .await?
             .unwrap_or_default();
 
-    crate::wordr::sql("DELETE FROM wordr_term_relationships WHERE term_taxonomy_id = ?")?.bind(taxonomy_id)
+    crate::wordr::sql("DELETE FROM wordr_term_relationships WHERE term_taxonomy_id = ?")?
+        .bind(taxonomy_id)
         .delete()
         .await?;
-    crate::wordr::sql("DELETE FROM wordr_term_taxonomy WHERE term_taxonomy_id = ?")?.bind(taxonomy_id)
+    crate::wordr::sql("DELETE FROM wordr_term_taxonomy WHERE term_taxonomy_id = ?")?
+        .bind(taxonomy_id)
         .delete()
         .await?;
     crate::wordr::sql("DELETE FROM wordr_terms WHERE term_id = ? AND NOT EXISTS (SELECT 1 FROM wordr_term_taxonomy x WHERE x.term_id = ?)")?.bind(term_id).bind(term_id)
@@ -139,9 +146,18 @@ pub async fn by_id(taxonomy: &str, id: i64) -> laravel::Result<Option<Term>> {
 
 /// Changes the name and, when given, the slug. The address stays unique.
 pub async fn rename(term: &Term, name: &str, slug: &str) -> laravel::Result<bool> {
-    let slug = if slug.is_empty() { term.slug.clone() } else { format::slugify(slug) };
+    let slug = if slug.is_empty() {
+        term.slug.clone()
+    } else {
+        format::slugify(slug)
+    };
 
-    if name.trim().is_empty() || slug.is_empty() || find(&term.taxonomy, &slug).await?.is_some_and(|other| other.id != term.id) {
+    if name.trim().is_empty()
+        || slug.is_empty()
+        || find(&term.taxonomy, &slug)
+            .await?
+            .is_some_and(|other| other.id != term.id)
+    {
         return Ok(false);
     }
 
@@ -157,10 +173,12 @@ pub async fn rename(term: &Term, name: &str, slug: &str) -> laravel::Result<bool
 
 /// The description and parent of a term.
 pub async fn details(taxonomy_id: i64) -> laravel::Result<(String, i64)> {
-    let row = crate::wordr::sql("SELECT description, CAST(parent AS SIGNED) AS parent FROM wordr_term_taxonomy WHERE term_taxonomy_id = ?")?
-        .bind(taxonomy_id)
-        .select_one()
-        .await?;
+    let row = crate::wordr::sql(
+        "SELECT description, CAST(parent AS SIGNED) AS parent FROM wordr_term_taxonomy WHERE term_taxonomy_id = ?",
+    )?
+    .bind(taxonomy_id)
+    .select_one()
+    .await?;
 
     match row {
         Some(row) => Ok((row.try_get("description")?, row.try_get("parent")?)),

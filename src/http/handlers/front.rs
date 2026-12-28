@@ -11,12 +11,15 @@ use super::auth::current_user;
 use crate::plugins::Extensions;
 use crate::themes::Theme;
 use crate::wordr::admin_path;
+use crate::wordr::media::{self, Attachment};
 use crate::wordr::posts::{self, Filter, Post};
 use crate::wordr::terms::{self, Term};
-use crate::wordr::users::{self, User};
-use crate::wordr::media::{self, Attachment};
 use crate::wordr::types::Registry;
-use crate::wordr::{i18n, scripts, analytics, security, customize, seo, layout, comments, cron, format, mail, oembed, menus, meta, options, widgets};
+use crate::wordr::users::{self, User};
+use crate::wordr::{
+    analytics, comments, cron, customize, format, i18n, layout, mail, menus, meta, oembed, options, scripts, security,
+    seo, widgets,
+};
 
 #[derive(Serialize)]
 struct PostView {
@@ -80,7 +83,13 @@ impl Site {
 
         let registry = extensions.registry();
 
-        Ok(Self { theme, extensions, session, user, registry })
+        Ok(Self {
+            theme,
+            extensions,
+            session,
+            user,
+            registry,
+        })
     }
 
     /// Whether the visitor has entered the post's password.
@@ -114,11 +123,18 @@ impl Site {
     async fn view_of(&self, post: &Post, full: bool) -> laravel::Result<PostView> {
         let open = self.is_unlocked(post);
         let fields: BTreeMap<String, String> = if open {
-            meta::all(post.id).await?.into_iter().filter(|(key, _)| !key.starts_with('_')).collect()
+            meta::all(post.id)
+                .await?
+                .into_iter()
+                .filter(|(key, _)| !key.starts_with('_'))
+                .collect()
         } else {
             BTreeMap::new()
         };
-        let thumbnail = match meta::get(post.id, "_thumbnail_id").await?.and_then(|id| id.parse().ok()) {
+        let thumbnail = match meta::get(post.id, "_thumbnail_id")
+            .await?
+            .and_then(|id| id.parse().ok())
+        {
             Some(id) if open => media::find(id).await?,
             _ => None,
         };
@@ -128,7 +144,10 @@ impl Site {
         current.insert("title".into(), post.title.clone().into());
         current.insert("type".into(), post.post_type.clone().into());
         current.insert("slug".into(), post.slug.clone().into());
-        let script_meta = fields.iter().map(|(key, value)| (key.as_str().into(), value.clone().into())).collect();
+        let script_meta = fields
+            .iter()
+            .map(|(key, value)| (key.as_str().into(), value.clone().into()))
+            .collect();
         self.extensions.set_post(current, script_meta);
 
         let excerpt = if !open {
@@ -192,10 +211,23 @@ impl Site {
 
         // Without a header menu, list the pages.
         if !navigation.contains_key("primary") {
-            let pages = posts::list(&Filter { post_type: "page", limit: 20, ..Filter::default() }).await?.0;
+            let pages = posts::list(&Filter {
+                post_type: "page",
+                limit: 20,
+                ..Filter::default()
+            })
+            .await?
+            .0;
             let items = pages
                 .iter()
-                .map(|page| menus::Item { id: page.id, title: page.title.clone(), url: page.url(), parent: 0, order: 0, children: Vec::new() })
+                .map(|page| menus::Item {
+                    id: page.id,
+                    title: page.title.clone(),
+                    url: page.url(),
+                    parent: 0,
+                    order: 0,
+                    children: Vec::new(),
+                })
                 .collect();
             navigation.insert("primary", items);
         }
@@ -219,7 +251,11 @@ impl Site {
         // Previews in the editors run no third-party code.
         let code = match (&page.custom, &page.styles) {
             (None, None) => scripts::load().await?,
-            _ => scripts::Scripts { head: String::new(), body: String::new(), footer: String::new() },
+            _ => scripts::Scripts {
+                head: String::new(),
+                body: String::new(),
+                footer: String::new(),
+            },
         };
         let data = context! {
             custom => Value::from_serialize(&custom),
@@ -266,7 +302,10 @@ impl Site {
         let page = Page {
             title: "Page not found".to_owned(),
             body_class: "error404",
-            seo: Some(seo::Head { noindex: true, ..seo::Head::default() }),
+            seo: Some(seo::Head {
+                noindex: true,
+                ..seo::Head::default()
+            }),
             templates: vec!["404.html".to_owned()],
             ..Page::default()
         };
@@ -315,7 +354,10 @@ impl Site {
         let mut templates = if matches!(post.post_type.as_str(), "post" | "page") {
             vec![format!("{kind}-{}.html", post.slug), format!("{kind}-{}.html", post.id)]
         } else {
-            vec![format!("single-{}-{}.html", post.post_type, post.slug), format!("single-{}.html", post.post_type)]
+            vec![
+                format!("single-{}-{}.html", post.post_type, post.slug),
+                format!("single-{}.html", post.post_type),
+            ]
         };
         templates.push(format!("{kind}.html"));
         templates.push("singular.html".to_owned());
@@ -339,21 +381,39 @@ impl Site {
             Vec::new()
         };
         let view = self.view_of(&post, true).await?;
-        let field = async |key: &str| -> laravel::Result<String> { Ok(meta::get(post.id, key).await?.unwrap_or_default()) };
+        let field =
+            async |key: &str| -> laravel::Result<String> { Ok(meta::get(post.id, key).await?.unwrap_or_default()) };
         let written = field(seo::TITLE).await?;
-        let title = if written.is_empty() { view.title.clone() } else { written };
+        let title = if written.is_empty() {
+            view.title.clone()
+        } else {
+            written
+        };
         // A locked entry says nothing about its content.
         let description = if !post.password.is_empty() {
             String::new()
         } else {
             let written = field(seo::DESCRIPTION).await?;
-            if written.is_empty() { format::excerpt(&view.excerpt, 25) } else { written }
+            if written.is_empty() {
+                format::excerpt(&view.excerpt, 25)
+            } else {
+                written
+            }
         };
         let head = seo::Head {
             title: title.clone(),
             description,
-            url: if post.is_public() { seo::absolute(&options::get_or("home", "").await?, &post.url()) } else { String::new() },
-            image: view.thumbnail.as_ref().filter(|_| post.password.is_empty()).map(|image| image.url.clone()).unwrap_or_default(),
+            url: if post.is_public() {
+                seo::absolute(&options::get_or("home", "").await?, &post.url())
+            } else {
+                String::new()
+            },
+            image: view
+                .thumbnail
+                .as_ref()
+                .filter(|_| post.password.is_empty())
+                .map(|image| image.url.clone())
+                .unwrap_or_default(),
             noindex: !post.is_public() || !field(seo::NOINDEX).await?.is_empty(),
             published: (post.post_type == "post").then(|| (post.date.clone(), post.date.clone(), view.author.clone())),
         };
@@ -373,7 +433,11 @@ impl Site {
 }
 
 /// The home page as the customizer's unsaved choices would show it.
-pub async fn customizer_preview(session: Session, theme: Theme, custom: BTreeMap<String, String>) -> laravel::Result<Html> {
+pub async fn customizer_preview(
+    session: Session,
+    theme: Theme,
+    custom: BTreeMap<String, String>,
+) -> laravel::Result<Html> {
     let mut site = Site::load(session).await?;
     site.theme = theme;
 
@@ -384,7 +448,13 @@ pub async fn customizer_preview(session: Session, theme: Theme, custom: BTreeMap
         ..Page::default()
     };
 
-    for post in &posts::list(&Filter { limit: 5, ..Filter::default() }).await?.0 {
+    for post in &posts::list(&Filter {
+        limit: 5,
+        ..Filter::default()
+    })
+    .await?
+    .0
+    {
         page.posts.push(site.view_of(post, false).await?);
     }
 
@@ -407,7 +477,12 @@ pub async fn preview(session: Session, theme: Theme, template: &str, css: &str) 
     match template {
         "single" | "page" => {
             let post_type = if template == "page" { "page" } else { "post" };
-            let (found, _) = posts::list(&Filter { post_type, limit: 1, ..Filter::default() }).await?;
+            let (found, _) = posts::list(&Filter {
+                post_type,
+                limit: 1,
+                ..Filter::default()
+            })
+            .await?;
 
             if let Some(post) = found.first() {
                 page.post = Some(site.view_of(post, true).await?);
@@ -415,7 +490,13 @@ pub async fn preview(session: Session, theme: Theme, template: &str, css: &str) 
             page.body_class = "single";
         }
         _ => {
-            for post in &posts::list(&Filter { limit: 5, ..Filter::default() }).await?.0 {
+            for post in &posts::list(&Filter {
+                limit: 5,
+                ..Filter::default()
+            })
+            .await?
+            .0
+            {
                 page.posts.push(site.view_of(post, false).await?);
             }
             page.archive_title = "Archive title".to_owned();
@@ -451,7 +532,10 @@ pub async fn home(session: Session, Query(query): Query<HomeQuery>) -> laravel::
             archive_title: format!("Search results for “{search}”"),
             counted: true,
             body_class: "search",
-            seo: Some(seo::Head { noindex: true, ..seo::Head::default() }),
+            seo: Some(seo::Head {
+                noindex: true,
+                ..seo::Head::default()
+            }),
             templates: vec!["search.html".to_owned(), "archive.html".to_owned()],
             search_query: search.clone(),
             ..Page::default()
@@ -479,7 +563,11 @@ pub async fn home(session: Session, Query(query): Query<HomeQuery>) -> laravel::
         templates: vec!["front-page.html".to_owned(), "home.html".to_owned()],
         seo: Some(seo::Head {
             title: name,
-            description: if written.is_empty() { options::get_or("blogdescription", "").await? } else { written },
+            description: if written.is_empty() {
+                options::get_or("blogdescription", "").await?
+            } else {
+                written
+            },
             url: seo::absolute(&options::get_or("home", "").await?, "/"),
             ..seo::Head::default()
         }),
@@ -501,7 +589,11 @@ fn percent(text: &str) -> String {
 const UNLOCKED: &str = "unlocked";
 
 /// `/<slug>`: a post, a page, or the archive of a custom post type.
-pub async fn singular(Params(slug): Params<String>, session: Session, Query(query): Query<Paged>) -> laravel::Result<Response> {
+pub async fn singular(
+    Params(slug): Params<String>,
+    session: Session,
+    Query(query): Query<Paged>,
+) -> laravel::Result<Response> {
     let site = Site::load(session).await?;
 
     if let Some(post) = posts::find_by_slug(&slug).await? {
@@ -519,16 +611,28 @@ pub async fn singular(Params(slug): Params<String>, session: Session, Query(quer
         templates: vec![format!("archive-{}.html", kind.name), "archive.html".to_owned()],
         ..Page::default()
     };
-    let filter = Filter { post_type: &kind.name, ..Filter::default() };
+    let filter = Filter {
+        post_type: &kind.name,
+        ..Filter::default()
+    };
 
-    site.listing(page, filter, &format!("/{}", kind.name), query.paged.unwrap_or(1)).await
+    site.listing(page, filter, &format!("/{}", kind.name), query.paged.unwrap_or(1))
+        .await
 }
 
 /// `/<type>/<slug>` and `/<taxonomy>/<term>`.
-pub async fn section(Params((base, slug)): Params<(String, String)>, session: Session, Query(query): Query<Paged>) -> laravel::Result<Response> {
+pub async fn section(
+    Params((base, slug)): Params<(String, String)>,
+    session: Session,
+    Query(query): Query<Paged>,
+) -> laravel::Result<Response> {
     let site = Site::load(session).await?;
 
-    if site.registry.post_type(&base).is_some_and(|kind| !matches!(kind.name.as_str(), "post" | "page")) {
+    if site
+        .registry
+        .post_type(&base)
+        .is_some_and(|kind| !matches!(kind.name.as_str(), "post" | "page"))
+    {
         return match posts::find_by_type(&base, &slug).await? {
             Some(post) => site.singular(post).await,
             None => site.not_found().await,
@@ -550,10 +654,24 @@ pub async fn section(Params((base, slug)): Params<(String, String)>, session: Se
         ..Page::default()
     };
     // A taxonomy attached to several types lists the first of them.
-    let post_type = taxonomy.post_types.first().cloned().unwrap_or_else(|| "post".to_owned());
-    let filter = Filter { post_type: &post_type, term_taxonomy_id: term.taxonomy_id, ..Filter::default() };
+    let post_type = taxonomy
+        .post_types
+        .first()
+        .cloned()
+        .unwrap_or_else(|| "post".to_owned());
+    let filter = Filter {
+        post_type: &post_type,
+        term_taxonomy_id: term.taxonomy_id,
+        ..Filter::default()
+    };
 
-    site.listing(page, filter, &format!("/{base}/{}", percent(&slug)), query.paged.unwrap_or(1)).await
+    site.listing(
+        page,
+        filter,
+        &format!("/{base}/{}", percent(&slug)),
+        query.paged.unwrap_or(1),
+    )
+    .await
 }
 
 #[laravel::input]
@@ -565,7 +683,10 @@ pub struct PostPassword {
 /// Unlocks a password-protected entry for this session.
 pub async fn unlock(session: Session, request: Request) -> laravel::Result<Redirect> {
     let input = request.parse::<PostPassword>()?;
-    let post = posts::find(input.post_id.unwrap_or_default()).await?.filter(Post::is_public).or_abort(404)?;
+    let post = posts::find(input.post_id.unwrap_or_default())
+        .await?
+        .filter(Post::is_public)
+        .or_abort(404)?;
 
     if !post.password.is_empty() && input.post_password.as_deref() == Some(post.password.as_str()) {
         let mut unlocked: HashMap<String, String> = session.get(UNLOCKED).unwrap_or_default();
@@ -591,7 +712,10 @@ async fn nested_page(segments: &[String], session: Session) -> laravel::Result<R
 }
 
 /// WordPress date permalinks from an imported site, or a page two levels down.
-pub async fn dated(Params((year, month, slug)): Params<(String, String, String)>, session: Session) -> laravel::Result<Response> {
+pub async fn dated(
+    Params((year, month, slug)): Params<(String, String, String)>,
+    session: Session,
+) -> laravel::Result<Response> {
     if year.parse::<u16>().is_ok() && month.parse::<u8>().is_ok() {
         return Ok(Redirect::to(format!("/{}", percent(&slug))).permanent().into_response());
     }
@@ -653,7 +777,11 @@ pub async fn category(
     Query(query): Query<Paged>,
 ) -> laravel::Result<Response> {
     // Child categories live under their parents: the last part names the term.
-    let slug = slug.rsplit('/').find(|part| !part.is_empty()).unwrap_or_default().to_owned();
+    let slug = slug
+        .rsplit('/')
+        .find(|part| !part.is_empty())
+        .unwrap_or_default()
+        .to_owned();
 
     term_archive("category", "category", slug, session, query.paged.unwrap_or(1)).await
 }
@@ -672,7 +800,11 @@ pub async fn author(
     Query(query): Query<Paged>,
 ) -> laravel::Result<Response> {
     let site = Site::load(session).await?;
-    let listed = if security::hide_users().await? { Vec::new() } else { users::all().await? };
+    let listed = if security::hide_users().await? {
+        Vec::new()
+    } else {
+        users::all().await?
+    };
     let Some(author) = listed.into_iter().find(|user| user.nicename == slug) else {
         return site.not_found().await;
     };
@@ -799,7 +931,11 @@ pub async fn comment(session: Session, request: Request) -> laravel::Result<Redi
     if !approved {
         if let Some(owner) = users::find(post.author_id).await? {
             let home = options::get_or("home", "").await?;
-            let body = format!("A comment on \"{}\" is waiting for moderation:\n\n{home}/{}/comments", post.title, admin_path::current().await?);
+            let body = format!(
+                "A comment on \"{}\" is waiting for moderation:\n\n{home}/{}/comments",
+                post.title,
+                admin_path::current().await?
+            );
             mail::send(&owner.email, "Please moderate a comment", &body).await;
         }
 

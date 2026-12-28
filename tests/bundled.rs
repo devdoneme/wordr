@@ -5,6 +5,7 @@ use std::path::Path;
 use laravel::testing::prelude::*;
 
 mod common;
+use common::at;
 
 use common::*;
 
@@ -24,11 +25,13 @@ async fn bundled_themes_and_plugins_render(app: Application) {
 
     for plugin in ["reading-time", "shortcode-kit", "testimonials"] {
         copy(&format!("plugins/{plugin}"));
-        app.command(&format!("plugin-activate {plugin}")).await.assert_successful();
+        app.command(&format!("plugin-activate {plugin}"))
+            .await
+            .assert_successful();
     }
 
     let admin = login(&app, "admin").await;
-    app.post("/wordr-admin/post-new")
+    app.post(at(&admin, "/wordr-admin/post-new"))
         .with_cookies_from(&admin)
         .form([
             ("post_type", "post"),
@@ -49,13 +52,23 @@ async fn bundled_themes_and_plugins_render(app: Application) {
         .assert_dont_see("javascript:alert");
     app.get("/testimonial").await.assert_ok();
 
-    for (theme, marker) in [("blog", "Continue reading"), ("business", "What we do"), ("saas", "Simple pricing")] {
+    for (theme, marker) in [
+        ("blog", "Continue reading"),
+        ("business", "What we do"),
+        ("saas", "Simple pricing"),
+    ] {
         copy(&format!("themes/{theme}"));
-        app.command(&format!("theme-activate {theme}")).await.assert_successful();
+        app.command(&format!("theme-activate {theme}"))
+            .await
+            .assert_successful();
 
         app.get("/").await.assert_ok().assert_see(marker).assert_see("Kit");
-        app.get("/kit").await.assert_ok().assert_see("Heads up").assert_see("Leave a reply");
-        app.get("/sample-page").await.assert_ok().assert_see("example page");
+        app.get("/kit")
+            .await
+            .assert_ok()
+            .assert_see("Heads up")
+            .assert_see("Leave a reply");
+        app.get("/about").await.assert_ok().assert_see("Tell your visitors who you are");
         app.get("/category/uncategorized").await.assert_ok().assert_see("Kit");
         app.get("/nothing-here").await.assert_status(404);
     }
@@ -68,15 +81,23 @@ async fn a_theme_can_be_customized(app: Application) {
     app.command("theme-activate saas").await.assert_successful();
     let admin = login(&app, "admin").await;
     let choices = [
-        ("key[]", "accent"), ("value[]", "#ff0000"),
-        ("key[]", "hero_title"), ("value[]", "Hello <b>there</b>"),
-        ("key[]", "hero_text"), ("value[]", ""),
-        ("key[]", "additional_css"), ("value[]", ".pill{display:none}"),
+        ("key[]", "accent"),
+        ("value[]", "#ff0000"),
+        ("key[]", "hero_title"),
+        ("value[]", "Hello <b>there</b>"),
+        ("key[]", "hero_text"),
+        ("value[]", ""),
+        ("key[]", "additional_css"),
+        ("value[]", ".pill{display:none}"),
     ];
 
-    app.get("/wordr-admin/customize").with_cookies_from(&admin).await.assert_ok().assert_see("Hero heading");
+    app.get(at(&admin, "/wordr-admin/customize"))
+        .with_cookies_from(&admin)
+        .await
+        .assert_ok()
+        .assert_see("Hero heading");
 
-    app.post("/wordr-admin/customize/preview")
+    app.post(at(&admin, "/wordr-admin/customize/preview"))
         .with_cookies_from(&admin)
         .form(choices)
         .await
@@ -85,14 +106,27 @@ async fn a_theme_can_be_customized(app: Application) {
         .assert_see("Hello &lt;b&gt;there");
     app.get("/").await.assert_dont_see("#ff0000");
 
-    app.post("/wordr-admin/customize").with_cookies_from(&admin).form(choices).await.assert_redirect_to("/wordr-admin/customize");
-    app.get("/").await.assert_see("--accent: #ff0000").assert_see("Hello &lt;b&gt;there").assert_see(".pill{display:none}");
+    app.post(at(&admin, "/wordr-admin/customize"))
+        .with_cookies_from(&admin)
+        .form(choices)
+        .await
+        .assert_redirect_to(at(&admin, "/wordr-admin/customize"));
+    app.get("/")
+        .await
+        .assert_see("--accent: #ff0000")
+        .assert_see("Hello &lt;b&gt;there")
+        .assert_see(".pill{display:none}");
 
-    app.post("/wordr-admin/customize")
+    app.post(at(&admin, "/wordr-admin/customize"))
         .with_cookies_from(&admin)
         .form([("action", "reset")])
         .await
         .assert_redirect();
-    app.get("/").await.assert_dont_see("#ff0000").assert_dont_see("Hello &lt;b");
-    app.get("/wordr-admin/customize").await.assert_redirect_to("/wordr-login");
+    app.get("/")
+        .await
+        .assert_dont_see("#ff0000")
+        .assert_dont_see("Hello &lt;b");
+    app.get("/wordr-admin/customize")
+        .await
+        .assert_redirect_to("/wordr-login");
 }

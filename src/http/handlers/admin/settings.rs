@@ -53,20 +53,32 @@ pub async fn update(session: Session, request: Request) -> laravel::Result<Redir
     options::set("home", input.home.unwrap_or_default().trim_end_matches('/')).await?;
     options::set("posts_per_page", &per_page).await?;
 
-    if let Some(language) = input.language.filter(|chosen| i18n::LANGUAGES.iter().any(|(code, _)| code == chosen)) {
+    if let Some(language) = input
+        .language
+        .filter(|chosen| i18n::LANGUAGES.iter().any(|(code, _)| code == chosen))
+    {
         options::set("WORDRLANG", &language).await?;
     }
 
     let zone = input.timezone_string.unwrap_or_else(|| "UTC".to_owned());
 
     if laravel::time::tz::TimeZone::get(&zone).is_err() {
-        return Ok(back(&session, "/wordr-admin/settings", "Saved, except the time zone: that name is unknown."));
+        return Ok(back(
+            &session,
+            "/wordr-admin/settings",
+            "Saved, except the time zone: that name is unknown.",
+        ));
     }
 
     options::set("timezone_string", &zone).await?;
 
     if let Some(scheme) = input.color_scheme {
-        admin_color::set(&scheme, &input.side_color.unwrap_or_default(), &input.accent_color.unwrap_or_default()).await?;
+        admin_color::set(
+            &scheme,
+            &input.side_color.unwrap_or_default(),
+            &input.accent_color.unwrap_or_default(),
+        )
+        .await?;
     }
 
     if let Some(path) = input.admin_path

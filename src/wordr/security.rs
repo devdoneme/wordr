@@ -6,8 +6,8 @@ use std::net::IpAddr;
 use laravel::http::{IntoResponse, Method, Next, StatusCode, middleware};
 use laravel::prelude::*;
 
-use super::{bots, options};
 use super::users::{self, User};
+use super::{bots, options};
 
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct Settings {
@@ -22,7 +22,11 @@ pub struct Settings {
 }
 
 async fn number(name: &str, default: i64, min: i64, max: i64) -> laravel::Result<i64> {
-    Ok(options::get_or(name, &default.to_string()).await?.parse().unwrap_or(default).clamp(min, max))
+    Ok(options::get_or(name, &default.to_string())
+        .await?
+        .parse()
+        .unwrap_or(default)
+        .clamp(min, max))
 }
 
 async fn flag(name: &str, default: bool) -> laravel::Result<bool> {
@@ -63,7 +67,10 @@ pub async fn sign_in(ip: Option<IpAddr>, login: &str, password: &str) -> laravel
     let window = number("security_lockout_minutes", 15, 1, 1440).await? * 60;
     let now = laravel::now().timestamp().as_second();
     // Per address, so a stranger cannot lock the owner out from elsewhere.
-    let key = format!("_login_fail_{}", &users::sha256(&ip.map(|ip| ip.to_string()).unwrap_or_default())[..16]);
+    let key = format!(
+        "_login_fail_{}",
+        &users::sha256(&ip.map(|ip| ip.to_string()).unwrap_or_default())[..16]
+    );
     let failures = users::meta(user.id, &key)
         .await?
         .and_then(|stored| {
@@ -91,12 +98,25 @@ pub async fn sign_in(ip: Option<IpAddr>, login: &str, password: &str) -> laravel
 /// Screens and calls that change code on the server.
 fn changes_files(method: &Method, path: &str) -> bool {
     let admin = path.strip_prefix("/wordr-admin/").is_some_and(|rest| {
-        ["theme-editor", "site-editor", "install/", "package/"].iter().any(|start| rest.starts_with(start))
+        ["theme-editor", "site-editor", "install/", "package/"]
+            .iter()
+            .any(|start| rest.starts_with(start))
             && !rest.starts_with("site-editor/preview")
     });
     let rest = path.contains("/wordr/v2/plugins") && method == Method::DELETE;
+    // Installing, updating and deleting themes and plugins over REST is what the admin does, so the same lock applies.
+    let packages = (path.contains("/wordr/v2/themes") || path.contains("/wordr/v2/plugins"))
+        && (method == Method::DELETE
+            || (method == Method::POST
+                && (path.ends_with("/update")
+                    || path.ends_with("/wordr/v2/themes")
+                    || path.ends_with("/wordr/v2/plugins"))));
+    // Theme files and templates are code too, so the REST API writes them only when the web may.
+    let code = path.contains("/wordr/v2/themes/") && path.contains("/files")
+        || path.contains("/wordr/v2/templates")
+        || path.contains("/wordr/v2/template-parts");
 
-    (admin && method == Method::POST) || rest
+    (admin && method == Method::POST) || rest || packages || (code && method != Method::GET)
 }
 
 /// Enforces the lock on code changes and XML-RPC, and adds headers.
@@ -108,19 +128,36 @@ pub async fn guard(request: Request, next: Next) -> laravel::Result<Response> {
         return Ok((StatusCode::FORBIDDEN, "XML-RPC is turned off.").into_response());
     }
     if changes_files(request.method(), &path) && files_locked().await? {
-        return Ok((StatusCode::FORBIDDEN, "Changing code from the web is turned off under Security.").into_response());
+        return Ok((
+            StatusCode::FORBIDDEN,
+            "Changing code from the web is turned off under Security.",
+        )
+            .into_response());
     }
 
     // The sign-in and admin stay open, and robots.txt must be readable to be obeyed.
     let public = !path.starts_with("/wordr-admin") && !path.starts_with("/wordr-login") && path != "/robots.txt";
-    let agent = request.headers().get("user-agent").and_then(|value| value.to_str().ok()).unwrap_or_default();
+    let agent = request
+        .headers()
+        .get("user-agent")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
 
     if public && bots::matches(agent, &bots::blocked().await?) {
         return Ok((StatusCode::FORBIDDEN, "This crawler is not allowed.").into_response());
     }
 
     let hsts = flag("security_hsts", false).await?;
-    let mut response = next.run(request).await.with_header("referrer-policy", "strict-origin-when-cross-origin")
+    // Admin addresses carry the URL token, so they send no referrer to other sites.
+    let referrer = if path.starts_with("/wordr-admin") {
+        "no-referrer"
+    } else {
+        "strict-origin-when-cross-origin"
+    };
+    let mut response = next
+        .run(request)
+        .await
+        .with_header("referrer-policy", referrer)
         .with_header("permissions-policy", "camera=(), microphone=(), geolocation=()");
 
     if hsts {
@@ -139,8 +176,34 @@ mod tests {
         assert!(changes_files(&Method::POST, "/wordr-admin/theme-editor"));
         assert!(changes_files(&Method::POST, "/wordr-admin/install/plugin"));
         assert!(changes_files(&Method::DELETE, "/wordr-json/wordr/v2/plugins/a"));
+        assert!(changes_files(&Method::POST, "/wordr-json/wordr/v2/themes"));
+        assert!(changes_files(&Method::DELETE, "/wordr-json/wordr/v2/themes/a"));
+        assert!(changes_files(&Method::POST, "/wordr-json/wordr/v2/themes/a/update"));
+        assert!(changes_files(&Method::POST, "/wordr-json/wordr/v2/plugins"));
+        assert!(changes_files(
+            &Method::POST,
+            "/wordr-json/wordr/v2/plugins/a/plugin/update"
+        ));
+        assert!(!changes_files(&Method::POST, "/wordr-json/wordr/v2/themes/a"));
+        assert!(!changes_files(&Method::GET, "/wordr-json/wordr/v2/themes"));
         assert!(!changes_files(&Method::GET, "/wordr-admin/theme-editor"));
         assert!(!changes_files(&Method::POST, "/wordr-admin/site-editor/preview"));
         assert!(!changes_files(&Method::POST, "/wordr-admin/plugins"));
+        assert!(changes_files(
+            &Method::PUT,
+            "/wordr-json/wordr/v2/themes/blog/files/style.css"
+        ));
+        assert!(changes_files(
+            &Method::PATCH,
+            "/wordr-json/wordr/v2/templates/blog/single"
+        ));
+        assert!(!changes_files(
+            &Method::GET,
+            "/wordr-json/wordr/v2/themes/blog/files/style.css"
+        ));
+        assert!(!changes_files(
+            &Method::PATCH,
+            "/wordr-json/wordr/v2/global-styles/blog"
+        ));
     }
 }

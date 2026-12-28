@@ -12,7 +12,9 @@ fn connection() -> laravel::Result<db::Connection> {
 pub fn is_domain(domain: &str) -> bool {
     !domain.is_empty()
         && domain.len() <= 200
-        && domain.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-'))
+        && domain
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-'))
 }
 
 /// Creates the site list, with the existing site as site 1.
@@ -34,16 +36,21 @@ pub async fn init(domain: &str) -> laravel::Result<()> {
             .await?;
     }
 
-    let count = crate::wordr::sql("SELECT COUNT(*) FROM wordr_blogs")?.scalar::<i64>().await?.unwrap_or(0);
+    let count = crate::wordr::sql("SELECT COUNT(*) FROM wordr_blogs")?
+        .scalar::<i64>()
+        .await?
+        .unwrap_or(0);
 
     if count == 0 {
         let now = super::now();
-        crate::wordr::sql("INSERT INTO wordr_blogs (site_id, domain, path, registered, last_updated) VALUES (1, ?, '/', ?, ?)")?
-            .bind(domain)
-            .bind(&now)
-            .bind(&now)
-            .insert()
-            .await?;
+        crate::wordr::sql(
+            "INSERT INTO wordr_blogs (site_id, domain, path, registered, last_updated) VALUES (1, ?, '/', ?, ?)",
+        )?
+        .bind(domain)
+        .bind(&now)
+        .bind(&now)
+        .insert()
+        .await?;
     }
 
     Ok(())
@@ -51,7 +58,17 @@ pub async fn init(domain: &str) -> laravel::Result<()> {
 
 /// First path segments that already mean something on the main site.
 const RESERVED: [&str; 11] = [
-    "wordr-admin", "wordr-content", "wordr-json", "wordr-login", "wordr-logout", "feed", "category", "tag", "author", "blog", "page",
+    "wordr-admin",
+    "wordr-content",
+    "wordr-json",
+    "wordr-login",
+    "wordr-logout",
+    "feed",
+    "category",
+    "tag",
+    "author",
+    "blog",
+    "page",
 ];
 
 /// `name`, `/name` or `/name/` as `/name/`; empty as `/`.
@@ -73,7 +90,12 @@ async fn site_path(folder: &str) -> laravel::Result<Result<String, &'static str>
 }
 
 /// Creates the tables, options and first category of a new site.
-pub async fn create_site(domain: &str, folder: &str, title: &str, owner: i64) -> laravel::Result<Result<i64, &'static str>> {
+pub async fn create_site(
+    domain: &str,
+    folder: &str,
+    title: &str,
+    owner: i64,
+) -> laravel::Result<Result<i64, &'static str>> {
     let domain = domain.trim().to_ascii_lowercase();
 
     if !is_domain(&domain) {
@@ -85,22 +107,35 @@ pub async fn create_site(domain: &str, folder: &str, title: &str, owner: i64) ->
         Err(reason) => return Ok(Err(reason)),
     };
 
-    if site::all().await?.iter().any(|blog| blog.domain == domain && blog.path == path) {
+    if site::all()
+        .await?
+        .iter()
+        .any(|blog| blog.domain == domain && blog.path == path)
+    {
         return Ok(Err("That address is already used."));
     }
 
     // WordPress looks a site up by host and path, inside network 1.
     let now = super::now();
-    let id = crate::wordr::sql("INSERT INTO wordr_blogs (site_id, domain, path, registered, last_updated) VALUES (1, ?, ?, ?, ?)")?
-        .bind(&domain)
-        .bind(&path)
-        .bind(&now)
-        .bind(&now)
-        .new_id()
+    let id = crate::wordr::sql(
+        "INSERT INTO wordr_blogs (site_id, domain, path, registered, last_updated) VALUES (1, ?, ?, ?, ?)",
+    )?
+    .bind(&domain)
+    .bind(&path)
+    .bind(&now)
+    .bind(&now)
+    .new_id()
     .await?;
-    let title = if title.trim().is_empty() { domain.clone() } else { title.trim().to_owned() };
+    let title = if title.trim().is_empty() {
+        domain.clone()
+    } else {
+        title.trim().to_owned()
+    };
     let main_home = site::scope(1, options::get_or("home", "")).await?;
-    let scheme = main_home.split_once("://").map_or("http", |(scheme, _)| scheme).to_owned();
+    let scheme = main_home
+        .split_once("://")
+        .map_or("http", |(scheme, _)| scheme)
+        .to_owned();
 
     // Role definitions, which WordPress keeps in each site's options.
     let roles = site::scope(1, options::get_or(&format!("{}user_roles", site::base_prefix()), "")).await?;
@@ -171,13 +206,24 @@ pub async fn update_site(id: i64, domain: &str, title: &str) -> laravel::Result<
         return Ok(Err("Enter a host name such as blog.example.com."));
     }
     let blogs = site::all().await?;
-    let path = blogs.iter().find(|blog| blog.id == id).map(|blog| blog.path.clone()).unwrap_or_else(|| "/".to_owned());
+    let path = blogs
+        .iter()
+        .find(|blog| blog.id == id)
+        .map(|blog| blog.path.clone())
+        .unwrap_or_else(|| "/".to_owned());
 
-    if blogs.iter().any(|blog| blog.id != id && blog.domain == domain && blog.path == path) {
+    if blogs
+        .iter()
+        .any(|blog| blog.id != id && blog.domain == domain && blog.path == path)
+    {
         return Ok(Err("That address is already used."));
     }
 
-    crate::wordr::sql("UPDATE wordr_blogs SET domain = ? WHERE blog_id = ?")?.bind(&domain).bind(id).update().await?;
+    crate::wordr::sql("UPDATE wordr_blogs SET domain = ? WHERE blog_id = ?")?
+        .bind(&domain)
+        .bind(id)
+        .update()
+        .await?;
 
     site::scope(id, async {
         let home = options::get_or("home", "").await?;
@@ -207,14 +253,20 @@ pub async fn delete_site(id: i64) -> laravel::Result<Result<(), &'static str>> {
 
     for table in site::SITE_TABLES {
         // The prefix is validated configuration plus a number.
-        connection()?.query(db::AssertSqlSafe(format!("DROP TABLE IF EXISTS {prefix}{table}"))).update().await?;
+        connection()?
+            .query(db::AssertSqlSafe(format!("DROP TABLE IF EXISTS {prefix}{table}")))
+            .update()
+            .await?;
     }
 
     crate::wordr::sql("DELETE FROM wordr_usermeta WHERE meta_key = ?")?
         .bind(format!("{prefix}capabilities"))
         .delete()
         .await?;
-    crate::wordr::sql("DELETE FROM wordr_blogs WHERE blog_id = ?")?.bind(id).delete().await?;
+    crate::wordr::sql("DELETE FROM wordr_blogs WHERE blog_id = ?")?
+        .bind(id)
+        .delete()
+        .await?;
 
     let uploads = super::content_dir::uploads().join("sites").join(id.to_string());
 

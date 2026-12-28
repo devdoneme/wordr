@@ -13,11 +13,26 @@ pub async fn sitemap() -> laravel::Result<Response> {
 
     let home = options::get_or("home", "").await?;
     let registry = crate::http::handlers::admin::registry().await?;
-    let types = ["post", "page"].into_iter().map(str::to_owned).chain(registry.custom_types().filter(|kind| kind.public).map(|kind| kind.name.clone()));
-    let mut body = format!("<url><loc>{}/</loc></url>\n", format::escape(home.trim_end_matches('/')));
+    let types = ["post", "page"].into_iter().map(str::to_owned).chain(
+        registry
+            .custom_types()
+            .filter(|kind| kind.public)
+            .map(|kind| kind.name.clone()),
+    );
+    let mut body = format!(
+        "<url><loc>{}/</loc></url>\n",
+        format::escape(home.trim_end_matches('/'))
+    );
 
     for post_type in types {
-        for post in posts::list(&Filter { post_type: &post_type, limit: 5000, ..Filter::default() }).await?.0 {
+        for post in posts::list(&Filter {
+            post_type: &post_type,
+            limit: 5000,
+            ..Filter::default()
+        })
+        .await?
+        .0
+        {
             if !post.password.is_empty() || meta::get(post.id, seo::NOINDEX).await?.is_some() {
                 continue;
             }
@@ -47,5 +62,7 @@ pub async fn robots() -> laravel::Result<Response> {
         )
     };
 
-    Ok(text.into_response().with_header("content-type", "text/plain; charset=utf-8"))
+    Ok(text
+        .into_response()
+        .with_header("content-type", "text/plain; charset=utf-8"))
 }

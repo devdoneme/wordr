@@ -50,7 +50,15 @@ pub async fn update(session: Session, request: Request) -> laravel::Result<Redir
 
     customize::save(&Theme::active().await?.slug, &choices).await?;
 
-    Ok(back(&session, "/wordr-admin/customize", if reset { "Back to the theme's defaults." } else { "Saved." }))
+    Ok(back(
+        &session,
+        "/wordr-admin/customize",
+        if reset {
+            "Back to the theme's defaults."
+        } else {
+            "Saved."
+        },
+    ))
 }
 
 /// The home page with the unsaved choices; nothing is written.

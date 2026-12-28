@@ -25,7 +25,11 @@ pub async fn edit(session: Session, Query(query): Query<SiteEditorQuery>) -> lar
         None => Theme::active().await?.slug,
     };
     let editable = content_dir::is_slug(&slug) && content_dir::themes().join(&slug).is_dir();
-    let saved = if editable { layout::load(&slug) } else { Layout::default() };
+    let saved = if editable {
+        layout::load(&slug)
+    } else {
+        Layout::default()
+    };
     let mut templates = layout::defaults();
     templates.extend(saved.templates.clone());
     let managed: Vec<&String> = saved.templates.keys().collect();
@@ -52,7 +56,10 @@ pub async fn update(session: Session, Valid(input): Valid<SiteEditorInput>) -> l
     require(&session, "install_code").await?;
 
     let slug = input.theme.unwrap_or_default();
-    let target = format!("/wordr-admin/site-editor?theme={}", if content_dir::is_slug(&slug) { &slug } else { "" });
+    let target = format!(
+        "/wordr-admin/site-editor?theme={}",
+        if content_dir::is_slug(&slug) { &slug } else { "" }
+    );
 
     if input.action.as_deref() == Some("create") {
         return Ok(match create_theme(&slug)? {
@@ -85,7 +92,11 @@ fn create_theme(slug: &str) -> std::io::Result<Result<(), &'static str>> {
     std::fs::create_dir_all(&folder)?;
 
     for (file, source) in themes::STUB {
-        let source = if file == "theme.toml" { format!("name = \"{slug}\"\nversion = \"1.0.0\"\n") } else { source.to_owned() };
+        let source = if file == "theme.toml" {
+            format!("name = \"{slug}\"\nversion = \"1.0.0\"\n")
+        } else {
+            source.to_owned()
+        };
         std::fs::write(folder.join(file), source)?;
     }
 
@@ -114,5 +125,11 @@ pub async fn preview(session: Session, Valid(input): Valid<SiteEditorInput>) -> 
         .map(|(name, blocks)| (format!("{name}.html"), layout::compile(name, blocks, *name == template)))
         .collect::<BTreeMap<_, _>>();
 
-    front::preview(session, theme, if part { "index" } else { &template }, &layout.styles.css()).await
+    front::preview(
+        session,
+        theme,
+        if part { "index" } else { &template },
+        &layout.styles.css(),
+    )
+    .await
 }

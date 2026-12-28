@@ -50,7 +50,9 @@ pub async fn store(session: Session, request: Request) -> laravel::Result<Redire
     let existing = users::find_by_login(&login).await?;
 
     // In a network, a site administrator may only add accounts that already exist.
-    if site::multisite() && let Some(user) = &existing {
+    if site::multisite()
+        && let Some(user) = &existing
+    {
         let notice = if user.is_member() {
             "That user already belongs to this site."
         } else {
@@ -61,12 +63,17 @@ pub async fn store(session: Session, request: Request) -> laravel::Result<Redire
     }
 
     if site::multisite() && !me.can("manage_network") {
-        return Ok(back(&session, "/wordr-admin/users", "Only the network administrator can create accounts."));
+        return Ok(back(
+            &session,
+            "/wordr-admin/users",
+            "Only the network administrator can create accounts.",
+        ));
     }
 
     let shortest = security::password_min().await?;
     let short = format!("A username, a valid email and a password of at least {shortest} characters are required.");
-    let notice = if login.is_empty() || login.len() > 60 || !email.contains('@') || password.chars().count() < shortest {
+    let notice = if login.is_empty() || login.len() > 60 || !email.contains('@') || password.chars().count() < shortest
+    {
         short.as_str()
     } else if existing.is_some() || users::find_by_login(&email).await?.is_some() {
         "That username or email is already taken."

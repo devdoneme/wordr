@@ -115,11 +115,13 @@ pub async fn find(id: i64) -> laravel::Result<Option<Post>> {
 }
 
 pub async fn find_by_type(post_type: &str, slug: &str) -> laravel::Result<Option<Post>> {
-    crate::wordr::sql(format!("{SELECT} WHERE p.post_name = ? AND p.post_type = ? ORDER BY p.ID"))?
-        .bind(slug)
-        .bind(post_type)
-        .select_one_as()
-        .await
+    crate::wordr::sql(format!(
+        "{SELECT} WHERE p.post_name = ? AND p.post_type = ? ORDER BY p.ID"
+    ))?
+    .bind(slug)
+    .bind(post_type)
+    .select_one_as()
+    .await
 }
 
 pub async fn find_by_slug(slug: &str) -> laravel::Result<Option<Post>> {
@@ -139,7 +141,10 @@ impl Post {
     pub fn url(&self) -> String {
         if self.slug.is_empty() || !self.is_public() {
             format!("/?p={}", self.id)
-        } else if matches!(self.post_type.as_str(), "post" | "page" | "wordr_block" | "wordr_navigation") {
+        } else if matches!(
+            self.post_type.as_str(),
+            "post" | "page" | "wordr_block" | "wordr_navigation"
+        ) {
             format!("/{}", self.slug)
         } else {
             format!("/{}/{}", self.post_type, self.slug)
@@ -161,7 +166,17 @@ pub struct Draft<'a> {
 }
 
 pub async fn insert(draft: &Draft<'_>) -> laravel::Result<i64> {
-    let Draft { author_id, post_type, title, content, excerpt, slug, status, comment_status, .. } = *draft;
+    let Draft {
+        author_id,
+        post_type,
+        title,
+        content,
+        excerpt,
+        slug,
+        status,
+        comment_status,
+        ..
+    } = *draft;
     let slug = unique_slug(if slug.is_empty() { title } else { slug }, 0).await?;
     let (now, now_gmt) = (super::time::local_now().await?, super::now());
     let (date, date_gmt) = draft.date.clone().unwrap_or_else(|| (now.clone(), now_gmt.clone()));
@@ -189,7 +204,15 @@ pub async fn insert(draft: &Draft<'_>) -> laravel::Result<i64> {
 
 /// Saves the post, keeping the previous version as a revision.
 pub async fn update(id: i64, draft: &Draft<'_>) -> laravel::Result<()> {
-    let Draft { title, content, excerpt, slug, status, comment_status, .. } = *draft;
+    let Draft {
+        title,
+        content,
+        excerpt,
+        slug,
+        status,
+        comment_status,
+        ..
+    } = *draft;
     let Some(old) = find(id).await? else {
         return Ok(());
     };
@@ -267,10 +290,12 @@ async fn add_revision(post: &Post) -> laravel::Result<()> {
 
 /// Newest first.
 pub async fn revisions(post_id: i64) -> laravel::Result<Vec<Post>> {
-    crate::wordr::sql(format!("{SELECT} WHERE p.post_parent = ? AND p.post_type = 'revision' ORDER BY p.ID DESC"))?
-        .bind(post_id)
-        .select_as()
-        .await
+    crate::wordr::sql(format!(
+        "{SELECT} WHERE p.post_parent = ? AND p.post_type = 'revision' ORDER BY p.ID DESC"
+    ))?
+    .bind(post_id)
+    .select_as()
+    .await
 }
 
 pub async fn restore_revision(post_id: i64, revision_id: i64) -> laravel::Result<bool> {
@@ -358,7 +383,9 @@ async fn unique_slug(text: &str, except: i64) -> laravel::Result<String> {
     let mut suffix = 2;
 
     loop {
-        let taken = crate::wordr::sql("SELECT COUNT(*) FROM wordr_posts WHERE post_name = ? AND ID <> ?")?.bind(&slug).bind(except)
+        let taken = crate::wordr::sql("SELECT COUNT(*) FROM wordr_posts WHERE post_name = ? AND ID <> ?")?
+            .bind(&slug)
+            .bind(except)
             .scalar::<i64>()
             .await?
             .unwrap_or(0);
@@ -405,13 +432,21 @@ pub async fn set_order(id: i64, parent: i64, menu_order: i64) -> laravel::Result
 }
 
 pub async fn set_ping_status(id: i64, status: &str) -> laravel::Result<()> {
-    crate::wordr::sql("UPDATE wordr_posts SET ping_status = ? WHERE ID = ?")?.bind(status).bind(id).update().await?;
+    crate::wordr::sql("UPDATE wordr_posts SET ping_status = ? WHERE ID = ?")?
+        .bind(status)
+        .bind(id)
+        .update()
+        .await?;
 
     Ok(())
 }
 
 pub async fn set_author(id: i64, author: i64) -> laravel::Result<()> {
-    crate::wordr::sql("UPDATE wordr_posts SET post_author = ? WHERE ID = ?")?.bind(author).bind(id).update().await?;
+    crate::wordr::sql("UPDATE wordr_posts SET post_author = ? WHERE ID = ?")?
+        .bind(author)
+        .bind(id)
+        .update()
+        .await?;
 
     Ok(())
 }
@@ -420,11 +455,13 @@ pub async fn set_author(id: i64, author: i64) -> laravel::Result<()> {
 pub async fn autosave(post_id: i64, author: i64, title: &str, content: &str, excerpt: &str) -> laravel::Result<i64> {
     let name = format!("{post_id}-autosave-v1");
     let (now, now_gmt) = (super::time::local_now().await?, super::now());
-    let existing = crate::wordr::sql("SELECT CAST(ID AS SIGNED) FROM wordr_posts WHERE post_name = ? AND post_type = 'revision' AND post_author = ?")?
-        .bind(&name)
-        .bind(author)
-        .scalar::<i64>()
-        .await?;
+    let existing = crate::wordr::sql(
+        "SELECT CAST(ID AS SIGNED) FROM wordr_posts WHERE post_name = ? AND post_type = 'revision' AND post_author = ?",
+    )?
+    .bind(&name)
+    .bind(author)
+    .scalar::<i64>()
+    .await?;
 
     if let Some(id) = existing {
         crate::wordr::sql(
@@ -536,12 +573,20 @@ pub async fn query(wanted: &Query) -> laravel::Result<(Vec<Post>, i64)> {
         bound.extend(wanted.slugs.iter().cloned().map(Bound::Text));
     }
     if !wanted.search.is_empty() {
-        let pattern = format!("%{}%", wanted.search.replace('!', "!!").replace('%', "!%").replace('_', "!_"));
-        clause.push_str(" AND (p.post_title LIKE ? ESCAPE '!' OR p.post_content LIKE ? ESCAPE '!') AND p.post_password = ''");
+        let pattern = format!(
+            "%{}%",
+            wanted.search.replace('!', "!!").replace('%', "!%").replace('_', "!_")
+        );
+        clause.push_str(
+            " AND (p.post_title LIKE ? ESCAPE '!' OR p.post_content LIKE ? ESCAPE '!') AND p.post_password = ''",
+        );
         bound.push(Bound::Text(pattern.clone()));
         bound.push(Bound::Text(pattern));
     }
-    for (groups, keep, any) in [(&wanted.terms, true, wanted.any_taxonomy), (&wanted.terms_excluded, false, false)] {
+    for (groups, keep, any) in [
+        (&wanted.terms, true, wanted.any_taxonomy),
+        (&wanted.terms_excluded, false, false),
+    ] {
         let mut conditions = Vec::new();
 
         for (taxonomy, ids) in groups.iter().filter(|(_, ids)| !ids.is_empty()) {
@@ -555,7 +600,10 @@ pub async fn query(wanted: &Query) -> laravel::Result<(Vec<Post>, i64)> {
             bound.extend(ids.iter().copied().map(Bound::Number));
         }
         if !conditions.is_empty() {
-            clause.push_str(&format!(" AND ({})", conditions.join(if any { " OR " } else { " AND " })));
+            clause.push_str(&format!(
+                " AND ({})",
+                conditions.join(if any { " OR " } else { " AND " })
+            ));
         }
     }
     if let Some(order) = wanted.menu_order {
@@ -595,9 +643,15 @@ pub async fn query(wanted: &Query) -> laravel::Result<(Vec<Post>, i64)> {
         query
     };
 
-    let select = crate::wordr::sql(format!("{SELECT}{clause} ORDER BY {column} {direction}, p.ID {direction} LIMIT ? OFFSET ?"))?;
+    let select = crate::wordr::sql(format!(
+        "{SELECT}{clause} ORDER BY {column} {direction}, p.ID {direction} LIMIT ? OFFSET ?"
+    ))?;
     let found = bind(select).bind(wanted.limit).bind(wanted.offset).select_as().await?;
-    let total: Option<i64> = bind(crate::wordr::sql(format!("SELECT COUNT(*) FROM wordr_posts p{clause}"))?).scalar().await?;
+    let total: Option<i64> = bind(crate::wordr::sql(format!(
+        "SELECT COUNT(*) FROM wordr_posts p{clause}"
+    ))?)
+    .scalar()
+    .await?;
 
     Ok((found, total.unwrap_or(0)))
 }

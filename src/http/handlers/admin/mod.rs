@@ -1,6 +1,7 @@
 pub mod analytics;
 pub mod appearance;
 pub mod comments;
+pub mod connectors;
 pub mod customize;
 pub mod editor;
 pub mod media;
@@ -25,9 +26,9 @@ use super::auth::require;
 use crate::plugins::Extensions;
 use crate::themes::Theme;
 use crate::wordr::posts::{self as wordr_posts, Filter};
-use crate::wordr::{i18n, site};
 use crate::wordr::types::Registry;
 use crate::wordr::users::User;
+use crate::wordr::{i18n, site};
 
 macro_rules! templates {
     ($($name:literal),+) => {
@@ -35,11 +36,33 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str); 25] = templates!(
-    "layout.html", "login.html", "recovery.html", "dashboard.html", "posts.html", "edit.html", "terms.html",
-    "comments.html", "media.html", "users.html", "themes.html", "plugins.html", "settings.html",
-    "menus.html", "widgets.html", "network.html", "media-edit.html", "theme-editor.html",
-    "site-editor.html", "admin.css", "customize.html", "seo.html", "security.html", "analytics.html", "scripts.html"
+const TEMPLATES: [(&str, &str); 26] = templates!(
+    "layout.html",
+    "login.html",
+    "recovery.html",
+    "dashboard.html",
+    "posts.html",
+    "edit.html",
+    "terms.html",
+    "comments.html",
+    "media.html",
+    "users.html",
+    "themes.html",
+    "plugins.html",
+    "settings.html",
+    "menus.html",
+    "widgets.html",
+    "network.html",
+    "media-edit.html",
+    "theme-editor.html",
+    "site-editor.html",
+    "admin.css",
+    "customize.html",
+    "seo.html",
+    "security.html",
+    "analytics.html",
+    "scripts.html",
+    "connectors.html"
 );
 
 fn render(language: &str, name: &str, data: Value) -> laravel::Result<Html> {
@@ -50,7 +73,9 @@ fn render(language: &str, name: &str, data: Value) -> laravel::Result<Html> {
             true => i18n::template(language, source),
             false => source.to_owned(),
         };
-        environment.add_template_owned(template, source).map_err(std::io::Error::other)?;
+        environment
+            .add_template_owned(template, source)
+            .map_err(std::io::Error::other)?;
     }
 
     let html = environment
@@ -101,14 +126,28 @@ pub async fn login_page(session: &Session, error: Option<&str>) -> laravel::Resu
     let language = i18n::current().await?;
     let error = error.map(|error| i18n::text(language, error));
 
-    render(language, "login.html", context! { error, csrf_token => session.token() })
+    render(
+        language,
+        "login.html",
+        context! { error, csrf_token => session.token() },
+    )
 }
 
-pub async fn recovery_page(session: &Session, step: &str, message: Option<&str>, login: &str, key: &str) -> laravel::Result<Html> {
+pub async fn recovery_page(
+    session: &Session,
+    step: &str,
+    message: Option<&str>,
+    login: &str,
+    key: &str,
+) -> laravel::Result<Html> {
     let language = i18n::current().await?;
     let message = message.map(|message| i18n::text(language, message));
 
-    render(language, "recovery.html", context! { step, message, login, key, csrf_token => session.token() })
+    render(
+        language,
+        "recovery.html",
+        context! { step, message, login, key, csrf_token => session.token() },
+    )
 }
 
 fn back(session: &Session, path: &str, notice: &str) -> Redirect {
@@ -119,7 +158,14 @@ fn back(session: &Session, path: &str, notice: &str) -> Redirect {
 pub async fn dashboard(session: Session) -> laravel::Result<Html> {
     let me = require(&session, "read").await?;
     let count = async |post_type: &str, status: &str| -> laravel::Result<i64> {
-        Ok(wordr_posts::list(&Filter { post_type, status, limit: 0, ..Filter::default() }).await?.1)
+        Ok(wordr_posts::list(&Filter {
+            post_type,
+            status,
+            limit: 0,
+            ..Filter::default()
+        })
+        .await?
+        .1)
     };
     let data = context! {
         published => count("post", "publish").await?,

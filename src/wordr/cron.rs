@@ -62,10 +62,12 @@ pub async fn empty_trash(days: i64) -> laravel::Result<()> {
     let limit = (laravel::now() - std::time::Duration::from_secs((days * DAY) as u64))
         .strftime("%Y-%m-%d %H:%M:%S")
         .to_string();
-    let ids = crate::wordr::sql("SELECT CAST(ID AS SIGNED) FROM wordr_posts WHERE post_status = 'trash' AND post_modified_gmt < ?")?
-        .bind(limit)
-        .select_as::<i64>()
-        .await?;
+    let ids = crate::wordr::sql(
+        "SELECT CAST(ID AS SIGNED) FROM wordr_posts WHERE post_status = 'trash' AND post_modified_gmt < ?",
+    )?
+    .bind(limit)
+    .select_as::<i64>()
+    .await?;
 
     for id in ids {
         posts::delete_forever(id).await?;

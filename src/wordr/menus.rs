@@ -21,7 +21,9 @@ pub struct Item {
 pub fn is_safe_url(url: &str) -> bool {
     let url = url.trim().to_ascii_lowercase();
 
-    ["/", "#", "?", "http://", "https://", "mailto:", "tel:"].iter().any(|start| url.starts_with(start))
+    ["/", "#", "?", "http://", "https://", "mailto:", "tel:"]
+        .iter()
+        .any(|start| url.starts_with(start))
 }
 
 /// The menu's entries in order, not nested.
@@ -81,11 +83,16 @@ pub async fn items(menu: i64) -> laravel::Result<Vec<Item>> {
 /// Nests children under their parents. Unknown parents count as top level.
 pub fn tree(items: Vec<Item>) -> Vec<Item> {
     let ids: Vec<i64> = items.iter().map(|item| item.id).collect();
-    let (mut roots, children): (Vec<Item>, Vec<Item>) =
-        items.into_iter().partition(|item| item.parent == item.id || !ids.contains(&item.parent));
+    let (mut roots, children): (Vec<Item>, Vec<Item>) = items
+        .into_iter()
+        .partition(|item| item.parent == item.id || !ids.contains(&item.parent));
 
     for root in &mut roots {
-        root.children = children.iter().filter(|child| child.parent == root.id).cloned().collect();
+        root.children = children
+            .iter()
+            .filter(|child| child.parent == root.id)
+            .cloned()
+            .collect();
     }
 
     roots
@@ -99,16 +106,22 @@ pub async fn assigned(location: &str) -> laravel::Result<i64> {
     // An imported site keeps locations in its theme's settings.
     let stylesheet = options::get_or("stylesheet", "").await?;
     let mods = options::get_or(&format!("theme_mods_{stylesheet}"), "").await?;
-    let locations = super::php::unserialize(&mods).map(|mods| mods["nav_menu_locations"].clone()).unwrap_or_default();
+    let locations = super::php::unserialize(&mods)
+        .map(|mods| mods["nav_menu_locations"].clone())
+        .unwrap_or_default();
     let term = locations.as_object().and_then(|locations| {
         // Theme location names vary; "primary" also takes the first one.
-        locations.get(location).or_else(|| (location == "primary").then(|| locations.values().next()).flatten())
+        locations
+            .get(location)
+            .or_else(|| (location == "primary").then(|| locations.values().next()).flatten())
     });
     let Some(term) = term.and_then(serde_json::Value::as_i64) else {
         return Ok(0);
     };
 
-    Ok(super::terms::by_id("nav_menu", term).await?.map_or(0, |menu| menu.taxonomy_id))
+    Ok(super::terms::by_id("nav_menu", term)
+        .await?
+        .map_or(0, |menu| menu.taxonomy_id))
 }
 
 pub async fn assign(location: &str, menu: i64) -> laravel::Result<()> {
@@ -122,7 +135,14 @@ pub enum Target<'a> {
     Term(&'a str, i64),
 }
 
-pub async fn add_item(menu: i64, title: &str, target: Target<'_>, parent: i64, order: i64, author: i64) -> laravel::Result<i64> {
+pub async fn add_item(
+    menu: i64,
+    title: &str,
+    target: Target<'_>,
+    parent: i64,
+    order: i64,
+    author: i64,
+) -> laravel::Result<i64> {
     let id = posts::insert(&posts::Draft {
         author_id: author,
         post_type: "nav_menu_item",

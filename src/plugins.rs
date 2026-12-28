@@ -109,7 +109,9 @@ impl Extensions {
     pub async fn load(theme_functions: Option<&Path>) -> laravel::Result<Self> {
         let mut snapshot = HashMap::new();
 
-        for row in crate::wordr::sql("SELECT option_name, option_value FROM wordr_options WHERE autoload IN ('yes', 'on', 'auto')")?
+        for row in crate::wordr::sql(
+            "SELECT option_name, option_value FROM wordr_options WHERE autoload IN ('yes', 'on', 'auto')",
+        )?
         .select()
         .await?
         {
@@ -452,14 +454,20 @@ fn engine(state: &Arc<Mutex<State>>) -> Engine {
     engine.register_fn("strip_tags", |text: &str| format::strip_tags(text));
     engine.register_fn("sanitize_title", |text: &str| format::slugify(text));
     let clock = state.clone();
-    engine.register_fn("current_time", move || time::local_in(&clock.lock().expect("plugin state").timezone));
+    engine.register_fn("current_time", move || {
+        time::local_in(&clock.lock().expect("plugin state").timezone)
+    });
 
     let post = state.clone();
     engine.register_fn("current_post", move || post.lock().expect("plugin state").post.clone());
     let meta = state.clone();
     engine.register_fn("get_meta", move |key: &str| -> String {
         let state = meta.lock().expect("plugin state");
-        state.meta.get(key).and_then(|value| value.clone().into_string().ok()).unwrap_or_default()
+        state
+            .meta
+            .get(key)
+            .and_then(|value| value.clone().into_string().ok())
+            .unwrap_or_default()
     });
 
     let outbox = state.clone();
@@ -485,7 +493,13 @@ fn engine(state: &Arc<Mutex<State>>) -> Engine {
         let mut state = widgets.lock().expect("plugin state");
         let unit = state.unit;
         state.widgets.push((id.to_owned(), label.to_owned()));
-        state.hooks.push(Hook { kind: Kind::Widget, name: id.to_owned(), priority: 10, unit, callback });
+        state.hooks.push(Hook {
+            kind: Kind::Widget,
+            name: id.to_owned(),
+            priority: 10,
+            unit,
+            callback,
+        });
     });
 
     let registered = state.clone();
@@ -518,7 +532,12 @@ fn engine(state: &Arc<Mutex<State>>) -> Engine {
 
         let post_types = match object.clone().into_string() {
             Ok(one) => vec![one],
-            Err(_) => object.into_array().unwrap_or_default().into_iter().filter_map(|v| v.into_string().ok()).collect(),
+            Err(_) => object
+                .into_array()
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|v| v.into_string().ok())
+                .collect(),
         };
         let mut state = registered.lock().expect("plugin state");
 
@@ -536,7 +555,10 @@ fn engine(state: &Arc<Mutex<State>>) -> Engine {
 }
 
 fn flag(options: &Map, key: &str, default: bool) -> bool {
-    options.get(key).and_then(|value| value.as_bool().ok()).unwrap_or(default)
+    options
+        .get(key)
+        .and_then(|value| value.as_bool().ok())
+        .unwrap_or(default)
 }
 
 fn text(options: &Map, key: &str, default: &str) -> String {

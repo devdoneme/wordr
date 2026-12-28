@@ -37,11 +37,19 @@ pub async fn update(session: Session, request: Request) -> laravel::Result<Redir
     let ga4 = input.ga4.unwrap_or_default().trim().to_ascii_uppercase();
 
     if !ga4.is_empty() && !scripts::is_ga4_id(&ga4) {
-        return Ok(back(&session, "/wordr-admin/scripts", "A GA4 measurement ID looks like G-XXXXXXXXXX. Nothing was saved."));
+        return Ok(back(
+            &session,
+            "/wordr-admin/scripts",
+            "A GA4 measurement ID looks like G-XXXXXXXXXX. Nothing was saved.",
+        ));
     }
 
     options::set(scripts::GA4, &ga4).await?;
-    for (name, code) in [(scripts::HEAD, input.head), (scripts::BODY, input.body), (scripts::FOOTER, input.footer)] {
+    for (name, code) in [
+        (scripts::HEAD, input.head),
+        (scripts::BODY, input.body),
+        (scripts::FOOTER, input.footer),
+    ] {
         options::set(name, &code.unwrap_or_default()).await?;
     }
 

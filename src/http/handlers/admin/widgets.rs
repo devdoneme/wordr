@@ -59,14 +59,21 @@ pub async fn update(session: Session, request: Request) -> laravel::Result<Redir
         Some("add") => {
             let kind = input.kind.unwrap_or_default();
 
-            if !kinds(extensions().await?.widget_types()).iter().any(|(id, _)| *id == kind) {
+            if !kinds(extensions().await?.widget_types())
+                .iter()
+                .any(|(id, _)| *id == kind)
+            {
                 laravel::abort!(404);
             }
             if kind == "html" && !me.can("unfiltered_html") {
                 laravel::abort!(403);
             }
 
-            list.push(Widget { kind, title: input.title.unwrap_or_default(), content: input.content.unwrap_or_default() });
+            list.push(Widget {
+                kind,
+                title: input.title.unwrap_or_default(),
+                content: input.content.unwrap_or_default(),
+            });
         }
         _ => {}
     }

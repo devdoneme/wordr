@@ -14,12 +14,36 @@ pub async fn index(session: Session) -> laravel::Result<Html> {
     let https = options::get_or("home", "").await?.starts_with("https://");
     let debug = std::env::var("APP_DEBUG").is_ok_and(|value| value == "true");
     let checks = [
-        (https, "The site address uses HTTPS.", "The site address is not HTTPS; passwords can be read on the way."),
-        (!debug, "Debug mode is off.", "Debug mode is on; set APP_DEBUG=false in production."),
-        (admin_path::current().await? != admin_path::DEFAULT, "The admin address is not the default.", "The admin is at the default address."),
-        (users::find_by_login("admin").await?.is_none(), "No account is called admin.", "An account is called admin, the first name attackers try."),
-        (settings.attempts > 0, "Accounts lock after wrong passwords.", "Accounts never lock after wrong passwords."),
-        (!settings.xmlrpc, "XML-RPC is off.", "XML-RPC is on; turn it off if no app uses it."),
+        (
+            https,
+            "The site address uses HTTPS.",
+            "The site address is not HTTPS; passwords can be read on the way.",
+        ),
+        (
+            !debug,
+            "Debug mode is off.",
+            "Debug mode is on; set APP_DEBUG=false in production.",
+        ),
+        (
+            admin_path::current().await? != admin_path::DEFAULT,
+            "The admin address is not the default.",
+            "The admin is at the default address.",
+        ),
+        (
+            users::find_by_login("admin").await?.is_none(),
+            "No account is called admin.",
+            "An account is called admin, the first name attackers try.",
+        ),
+        (
+            settings.attempts > 0,
+            "Accounts lock after wrong passwords.",
+            "Accounts never lock after wrong passwords.",
+        ),
+        (
+            !settings.xmlrpc,
+            "XML-RPC is off.",
+            "XML-RPC is on; turn it off if no app uses it.",
+        ),
     ];
     let data = context! {
         settings => Value::from_serialize(&settings),
@@ -53,14 +77,22 @@ pub async fn update(session: Session, request: Request) -> laravel::Result<Redir
 
     // Out of range values are clamped when read.
     options::set("security_attempts", &input.attempts.unwrap_or(5).to_string()).await?;
-    options::set("security_lockout_minutes", &input.lockout_minutes.unwrap_or(15).to_string()).await?;
+    options::set(
+        "security_lockout_minutes",
+        &input.lockout_minutes.unwrap_or(15).to_string(),
+    )
+    .await?;
     options::set("security_password_min", &input.password_min.unwrap_or(8).to_string()).await?;
     options::set("security_xmlrpc", flag(&input.xmlrpc)).await?;
     options::set("security_hide_users", flag(&input.hide_users)).await?;
     options::set("security_lock_files", flag(&input.lock_files)).await?;
     options::set("security_hsts", flag(&input.hsts)).await?;
     options::set("security_block_ai", flag(&input.block_ai)).await?;
-    options::set("security_blocked_bots", &bots::parse(&input.blocked_bots.unwrap_or_default()).join("\n")).await?;
+    options::set(
+        "security_blocked_bots",
+        &bots::parse(&input.blocked_bots.unwrap_or_default()).join("\n"),
+    )
+    .await?;
 
     Ok(back(&session, "/wordr-admin/security", "Security settings saved."))
 }

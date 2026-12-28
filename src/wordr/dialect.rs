@@ -102,7 +102,9 @@ mod tests {
     #[test]
     fn rewrites_for_postgres() {
         assert_eq!(
-            postgres("SELECT CAST(p.ID AS SIGNED) AS id, CAST(d AS CHAR) FROM t WHERE a LIKE ? AND b = '?ID' AND comment_ID = ?"),
+            postgres(
+                "SELECT CAST(p.ID AS SIGNED) AS id, CAST(d AS CHAR) FROM t WHERE a LIKE ? AND b = '?ID' AND comment_ID = ?"
+            ),
             "SELECT CAST(p.\"ID\" AS BIGINT) AS id, CAST(d AS TEXT) FROM t WHERE a ILIKE $1 AND b = '?ID' AND \"comment_ID\" = $2"
         );
         assert!(postgres("INSERT INTO wordr_2_posts (a) VALUES (?)").ends_with("VALUES ($1) RETURNING \"ID\""));

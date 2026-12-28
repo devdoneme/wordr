@@ -10,12 +10,77 @@ use crate::config::Content;
 
 pub const DEFAULT: &str = "wordr-admin";
 
+/// The session key of the URL token. Admin pages answer only with it in their address (`?k=`), so a scan that
+/// does not hold a signed-in session cannot reach them. It is new at each sign-in and separate from CSRF.
+const URL_TOKEN: &str = "wordr_url_token";
+
+/// A new token: 32 random bytes, in hex.
+pub fn fresh_token() -> laravel::Result<String> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).map_err(|error| std::io::Error::other(error.to_string()))?;
+
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+/// Gives the session a new token at sign-in.
+pub fn renew_token(session: &Session) -> laravel::Result<()> {
+    session.put(URL_TOKEN, fresh_token()?);
+
+    Ok(())
+}
+
+/// The session's token, made now when the session has none yet.
+pub fn token_of(session: &Session) -> laravel::Result<String> {
+    match session.get::<String>(URL_TOKEN) {
+        Some(token) => Ok(token),
+        None => {
+            renew_token(session)?;
+            Ok(session.get::<String>(URL_TOKEN).unwrap_or_default())
+        }
+    }
+}
+
+/// `path` with `k=token` added to its query, so the admin page answers.
+pub fn with_token(path: &str, token: &str) -> String {
+    match path.contains('?') {
+        true => format!("{path}&k={token}"),
+        false => format!("{path}?k={token}"),
+    }
+}
+
+/// The value of one query parameter, read exactly, so `xk=` does not match `k=`.
+pub fn query_value(query: Option<&str>, key: &str) -> Option<String> {
+    query?
+        .split('&')
+        .find_map(|pair| Some(pair.strip_prefix(key)?.strip_prefix('=')?.to_owned()))
+}
+
+/// Compares two tokens without stopping at the first different byte.
+pub fn same_token(given: &str, expected: &str) -> bool {
+    given.len() == expected.len()
+        && given
+            .bytes()
+            .zip(expected.bytes())
+            .fold(0u8, |acc, (a, b)| acc | (a ^ b))
+            == 0
+}
+
 const OPTION: &str = "admin_path";
 
 /// First path segments that already mean something.
 const TAKEN: [&str; 12] = [
-    "wordr-content", "wordr-json", "wordr-login", "wordr-logout", "wordr-comments-post", "wordr-postpass", "feed",
-    "category", "tag", "author", "up", "xmlrpc",
+    "wordr-content",
+    "wordr-json",
+    "wordr-login",
+    "wordr-logout",
+    "wordr-comments-post",
+    "wordr-postpass",
+    "feed",
+    "category",
+    "tag",
+    "author",
+    "up",
+    "xmlrpc",
 ];
 
 fn well_formed(name: &str) -> bool {
@@ -49,7 +114,11 @@ pub async fn set(name: &str) -> laravel::Result<Result<(), &'static str>> {
         }
 
         let content = super::posts::find_by_slug(&name).await?.is_some();
-        let folder = site::multisite() && site::all().await?.iter().any(|blog| blog.folder().trim_start_matches('/') == name);
+        let folder = site::multisite()
+            && site::all()
+                .await?
+                .iter()
+                .any(|blog| blog.folder().trim_start_matches('/') == name);
 
         if content || folder {
             return Ok(Err("A page or a site already uses that address."));
@@ -78,7 +147,11 @@ pub async fn admin_path(request: Request, next: Next) -> laravel::Result<Respons
         let response = next.run(request).await;
 
         // Saving the settings can move the admin: follow it.
-        return if changed_here { follow(response, false).await } else { Ok(response) };
+        return if changed_here {
+            follow(response, false).await
+        } else {
+            Ok(response)
+        };
     }
 
     let path = request.uri().path().to_owned();
@@ -118,13 +191,24 @@ async fn follow(response: Response, in_html: bool) -> laravel::Result<Response> 
     site::rewrite(response, in_html, |address| moved(address, DEFAULT, &custom)).await
 }
 
+/// The admin address `address` with the session's token, when it is an admin address that has none yet.
+pub fn token_link(address: &str, token: &str) -> Option<String> {
+    let admin = moved(address, DEFAULT, DEFAULT).is_some();
+    let tokened = query_value(address.split_once('?').map(|(_, query)| query), "k").is_some();
+
+    (admin && !tokened).then(|| with_token(address, token))
+}
+
 #[cfg(test)]
 mod tests {
     use super::{moved, well_formed};
 
     #[test]
     fn only_the_whole_segment_moves() {
-        assert_eq!(moved("/wordr-admin/edit?x=1", "wordr-admin", "desk").as_deref(), Some("/desk/edit?x=1"));
+        assert_eq!(
+            moved("/wordr-admin/edit?x=1", "wordr-admin", "desk").as_deref(),
+            Some("/desk/edit?x=1")
+        );
         assert_eq!(moved("/wordr-admin", "wordr-admin", "desk").as_deref(), Some("/desk"));
         assert_eq!(moved("/wordr-administrator", "wordr-admin", "desk"), None);
         assert!(well_formed("quan-tri") && !well_formed("2026") && !well_formed("wordr-json") && !well_formed("a/b"));

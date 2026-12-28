@@ -74,7 +74,9 @@ fn unpack(bytes: &[u8]) -> std::io::Result<Vec<(PathBuf, Vec<u8>)>> {
             continue;
         }
 
-        let path = entry.enclosed_name().ok_or_else(|| invalid("The package has an unsafe path."))?;
+        let path = entry
+            .enclosed_name()
+            .ok_or_else(|| invalid("The package has an unsafe path."))?;
 
         if entry.is_symlink() {
             return Err(invalid("The package contains a link."));
@@ -104,7 +106,9 @@ pub fn install(kind: Kind, bytes: &[u8], file_name: &str, expected: Option<&str>
         .first()
         .and_then(|(path, _)| path.components().next())
         .map(|part| PathBuf::from(part.as_os_str()));
-    let wrapped = top.clone().filter(|top| files.iter().all(|(path, _)| path.starts_with(top) && path != top));
+    let wrapped = top
+        .clone()
+        .filter(|top| files.iter().all(|(path, _)| path.starts_with(top) && path != top));
     let slug = match &wrapped {
         Some(folder) => folder.to_string_lossy().into_owned(),
         None => format::slugify(file_name.trim_end_matches(".zip")),
@@ -119,7 +123,10 @@ pub fn install(kind: Kind, bytes: &[u8], file_name: &str, expected: Option<&str>
     if !content_dir::is_slug(&slug) || expected.is_some_and(|expected| expected != slug) {
         return Err(invalid("The package folder name is not valid."));
     }
-    if !files.iter().any(|(path, _)| kind.markers().iter().any(|marker| path == Path::new(marker))) {
+    if !files
+        .iter()
+        .any(|(path, _)| kind.markers().iter().any(|marker| path == Path::new(marker)))
+    {
         return Err(invalid("This zip is not the right kind of package."));
     }
 
@@ -169,7 +176,10 @@ pub async fn is_active(kind: Kind, slug: &str) -> laravel::Result<bool> {
     for id in sites {
         let active = site::scope(id, async {
             Ok::<_, laravel::Error>(match kind {
-                Kind::Plugin => options::list("wordr_active_plugins").await?.iter().any(|name| name == slug),
+                Kind::Plugin => options::list("wordr_active_plugins")
+                    .await?
+                    .iter()
+                    .any(|name| name == slug),
                 Kind::Theme => themes::Theme::active().await?.slug == slug,
             })
         })
@@ -217,7 +227,10 @@ fn installed_version(kind: Kind, slug: &str) -> Option<(String, String)> {
 /// Compares dotted version numbers: 1.10 is newer than 1.9.
 pub fn is_newer(candidate: &str, current: &str) -> bool {
     let parts = |version: &str| {
-        let mut parts: Vec<u64> = version.split(['.', '-']).map(|part| part.parse().unwrap_or(0)).collect();
+        let mut parts: Vec<u64> = version
+            .split(['.', '-'])
+            .map(|part| part.parse().unwrap_or(0))
+            .collect();
         parts.resize(4, 0);
         parts
     };

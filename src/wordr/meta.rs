@@ -54,7 +54,11 @@ pub async fn set(post_id: i64, key: &str, value: &str) -> laravel::Result<()> {
 /// rewritten, so serialized data from an imported site stays byte-exact.
 pub async fn save_custom(post_id: i64, fields: &[(String, String)]) -> laravel::Result<()> {
     let normal = |value: &str| value.replace("\r\n", "\n");
-    let old: Vec<(String, String)> = all(post_id).await?.into_iter().filter(|(key, _)| !key.starts_with('_')).collect();
+    let old: Vec<(String, String)> = all(post_id)
+        .await?
+        .into_iter()
+        .filter(|(key, _)| !key.starts_with('_'))
+        .collect();
     let new: Vec<(String, String)> = fields
         .iter()
         .map(|(key, value)| (key.trim().to_owned(), normal(value)))
@@ -67,7 +71,10 @@ pub async fn save_custom(post_id: i64, fields: &[(String, String)]) -> laravel::
 
     for key in keys {
         let values = |list: &[(String, String)]| {
-            list.iter().filter(|(k, _)| k == key).map(|(_, v)| normal(v)).collect::<Vec<_>>()
+            list.iter()
+                .filter(|(k, _)| k == key)
+                .map(|(_, v)| normal(v))
+                .collect::<Vec<_>>()
         };
         let wanted = values(&new);
 

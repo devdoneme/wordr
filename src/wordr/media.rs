@@ -91,7 +91,10 @@ fn make_sizes(dir: &Path, name: &str, relative: &str, image: &DynamicImage, form
         let file = format!("{stem}-{}x{}.{extension}", resized.width(), resized.height());
 
         if write_image(&resized, format, &dir.join(&file)).is_some() {
-            sizes.insert(label.to_owned(), json!({ "file": file, "width": resized.width(), "height": resized.height() }));
+            sizes.insert(
+                label.to_owned(),
+                json!({ "file": file, "width": resized.width(), "height": resized.height() }),
+            );
         }
     }
 
@@ -103,14 +106,57 @@ pub enum Rejected {
     Image,
 }
 
+/// Web font types, with the signature each file must start with, so a script cannot be stored under a font's name.
+const FONT_TYPES: [(&str, &[u8]); 2] = [("woff2", b"wOF2"), ("woff", b"wOFF")];
+
+/// Saves a font file for a font family and returns its public URL.
+pub async fn store_font(
+    family: i64,
+    client_name: &str,
+    extension: &str,
+    bytes: Vec<u8>,
+) -> laravel::Result<Result<String, Rejected>> {
+    let Some((extension, signature)) = FONT_TYPES.into_iter().find(|(known, _)| *known == extension) else {
+        return Ok(Err(Rejected::Type));
+    };
+    if !bytes.starts_with(signature) {
+        return Ok(Err(Rejected::Type));
+    }
+
+    let stem = match format::slugify(client_name.rsplit_once('.').map_or(client_name, |(stem, _)| stem)) {
+        stem if stem.is_empty() => "font".to_owned(),
+        stem => stem,
+    };
+    let dir = directory().join("fonts").join(family.to_string());
+    tokio::fs::create_dir_all(&dir).await?;
+
+    let mut name = format!("{stem}.{extension}");
+    let mut suffix = 1;
+    while dir.join(&name).exists() {
+        name = format!("{stem}-{suffix}.{extension}");
+        suffix += 1;
+    }
+    tokio::fs::write(dir.join(&name), &bytes).await?;
+
+    Ok(Ok(format!("{}/fonts/{family}/{name}", base_url())))
+}
+
 /// Saves an upload and creates its attachment post.
-pub async fn store(author: i64, client_name: &str, extension: &str, bytes: Vec<u8>) -> laravel::Result<Result<i64, Rejected>> {
+pub async fn store(
+    author: i64,
+    client_name: &str,
+    extension: &str,
+    bytes: Vec<u8>,
+) -> laravel::Result<Result<i64, Rejected>> {
     let extension = if extension == "jpeg" { "jpg" } else { extension };
     let Some((extension, mime)) = ALLOWED.into_iter().find(|(known, _)| *known == extension) else {
         return Ok(Err(Rejected::Type));
     };
 
-    let title = client_name.rsplit_once('.').map_or(client_name, |(stem, _)| stem).to_owned();
+    let title = client_name
+        .rsplit_once('.')
+        .map_or(client_name, |(stem, _)| stem)
+        .to_owned();
     let mut stem = format::slugify(&title);
 
     if stem.is_empty() {
@@ -194,7 +240,9 @@ pub async fn find(id: i64) -> laravel::Result<Option<Attachment>> {
         Some(file) => format!("{}/{file}", base_url()),
         None => row.try_get("guid")?,
     };
-    let metadata = meta::get(id, "_wordr_attachment_metadata").await?.and_then(|text| php::unserialize(&text));
+    let metadata = meta::get(id, "_wordr_attachment_metadata")
+        .await?
+        .and_then(|text| php::unserialize(&text));
     let folder = url.rsplit_once('/').map_or("", |(folder, _)| folder).to_owned();
     let size = |label: &str| {
         metadata
@@ -218,10 +266,12 @@ pub async fn find(id: i64) -> laravel::Result<Option<Attachment>> {
 
 /// The newest uploads.
 pub async fn recent(limit: i64) -> laravel::Result<Vec<Attachment>> {
-    let ids = crate::wordr::sql("SELECT CAST(ID AS SIGNED) FROM wordr_posts WHERE post_type = 'attachment' ORDER BY ID DESC LIMIT ?")?
-        .bind(limit)
-        .select_as::<i64>()
-        .await?;
+    let ids = crate::wordr::sql(
+        "SELECT CAST(ID AS SIGNED) FROM wordr_posts WHERE post_type = 'attachment' ORDER BY ID DESC LIMIT ?",
+    )?
+    .bind(limit)
+    .select_as::<i64>()
+    .await?;
     let mut found = Vec::new();
 
     for id in ids {
@@ -250,7 +300,9 @@ async fn file_of(id: i64) -> laravel::Result<Option<(PathBuf, String)>> {
 }
 
 async fn sizes_of(id: i64) -> laravel::Result<Vec<String>> {
-    let metadata = meta::get(id, "_wordr_attachment_metadata").await?.and_then(|text| php::unserialize(&text));
+    let metadata = meta::get(id, "_wordr_attachment_metadata")
+        .await?
+        .and_then(|text| php::unserialize(&text));
 
     Ok(metadata
         .and_then(|metadata| metadata["sizes"].as_object().cloned())
@@ -313,12 +365,14 @@ pub async fn delete(id: i64) -> laravel::Result<()> {
 }
 
 pub async fn set_texts(id: i64, caption: &str, description: &str) -> laravel::Result<()> {
-    crate::wordr::sql("UPDATE wordr_posts SET post_excerpt = ?, post_content = ? WHERE ID = ? AND post_type = 'attachment'")?
-        .bind(caption)
-        .bind(description)
-        .bind(id)
-        .update()
-        .await?;
+    crate::wordr::sql(
+        "UPDATE wordr_posts SET post_excerpt = ?, post_content = ? WHERE ID = ? AND post_type = 'attachment'",
+    )?
+    .bind(caption)
+    .bind(description)
+    .bind(id)
+    .update()
+    .await?;
 
     Ok(())
 }
@@ -326,7 +380,9 @@ pub async fn set_texts(id: i64, caption: &str, description: &str) -> laravel::Re
 /// Width, height, path and size on disk, as far as they are known.
 pub async fn measurements(id: i64) -> laravel::Result<serde_json::Map<String, serde_json::Value>> {
     let mut found = serde_json::Map::new();
-    let metadata = meta::get(id, "_wordr_attachment_metadata").await?.and_then(|text| php::unserialize(&text));
+    let metadata = meta::get(id, "_wordr_attachment_metadata")
+        .await?
+        .and_then(|text| php::unserialize(&text));
 
     for key in ["width", "height"] {
         if let Some(value) = metadata.as_ref().and_then(|data| data.get(key)) {

@@ -10,7 +10,9 @@ pub const FOOTER: &str = "script_footer";
 
 /// `G-` and then letters and digits, so it is safe inside the snippet.
 pub fn is_ga4_id(id: &str) -> bool {
-    id.strip_prefix("G-").is_some_and(|rest| (4..=20).contains(&rest.len()) && rest.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()))
+    id.strip_prefix("G-").is_some_and(|rest| {
+        (4..=20).contains(&rest.len()) && rest.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+    })
 }
 
 fn ga4(id: &str) -> String {
@@ -43,7 +45,10 @@ pub fn after_body_tag(html: &mut String, code: &str) {
     if code.is_empty() {
         return;
     }
-    if let Some(end) = html.find("<body").and_then(|start| html[start..].find('>').map(|end| start + end + 1)) {
+    if let Some(end) = html
+        .find("<body")
+        .and_then(|start| html[start..].find('>').map(|end| start + end + 1))
+    {
         html.insert_str(end, code);
     }
 }

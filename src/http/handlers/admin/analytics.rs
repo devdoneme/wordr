@@ -21,7 +21,11 @@ pub async fn index(session: Session, Query(query): Query<Range>) -> laravel::Res
     let daily = analytics::daily(days).await?;
     let peak = daily.iter().map(|(_, views, _)| *views).max().unwrap_or(0).max(1);
     let list = async |column: &str| -> laravel::Result<Vec<Value>> {
-        Ok(analytics::top(column, days).await?.into_iter().map(|(name, views)| context! { name, views }).collect())
+        Ok(analytics::top(column, days)
+            .await?
+            .into_iter()
+            .map(|(name, views)| context! { name, views })
+            .collect())
     };
     let data = context! {
         days,

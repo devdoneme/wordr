@@ -15,7 +15,12 @@ pub struct Scheme {
 }
 
 const fn scheme(slug: &'static str, name: &'static str, side: &'static str, accent: &'static str) -> Scheme {
-    Scheme { slug, name, side, accent }
+    Scheme {
+        slug,
+        name,
+        side,
+        accent,
+    }
 }
 
 /// The first one is the default.
@@ -34,7 +39,9 @@ pub const SCHEMES: [Scheme; 9] = [
 pub const CUSTOM: &str = "custom";
 
 fn channels(color: &str) -> Option<[u8; 3]> {
-    let hex = color.strip_prefix('#').filter(|hex| hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()))?;
+    let hex = color
+        .strip_prefix('#')
+        .filter(|hex| hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()))?;
     let part = |at: usize| u8::from_str_radix(&hex[at..at + 2], 16).ok();
 
     Some([part(0)?, part(2)?, part(4)?])
@@ -51,17 +58,29 @@ pub async fn current() -> laravel::Result<(String, String, String)> {
     let fallback = SCHEMES.iter().find(|scheme| scheme.slug == slug).unwrap_or(&SCHEMES[0]);
 
     if slug != CUSTOM {
-        return Ok((fallback.slug.to_owned(), fallback.side.to_owned(), fallback.accent.to_owned()));
+        return Ok((
+            fallback.slug.to_owned(),
+            fallback.side.to_owned(),
+            fallback.accent.to_owned(),
+        ));
     }
 
     let own = async |name: &str, fallback: &str| -> laravel::Result<String> {
         let value = options::get_or(name, fallback).await?;
 
         // It goes into a style sheet, so nothing but a colour is accepted.
-        Ok(if channels(&value).is_some() { value } else { fallback.to_owned() })
+        Ok(if channels(&value).is_some() {
+            value
+        } else {
+            fallback.to_owned()
+        })
     };
 
-    Ok((slug, own("admin_color_side", fallback.side).await?, own("admin_color_accent", fallback.accent).await?))
+    Ok((
+        slug,
+        own("admin_color_side", fallback.side).await?,
+        own("admin_color_accent", fallback.accent).await?,
+    ))
 }
 
 pub async fn set(slug: &str, side: &str, accent: &str) -> laravel::Result<()> {
@@ -82,7 +101,11 @@ pub async fn set(slug: &str, side: &str, accent: &str) -> laravel::Result<()> {
 pub async fn css() -> laravel::Result<String> {
     let (slug, side, accent) = current().await?;
 
-    Ok(if slug == SCHEMES[0].slug { String::new() } else { variables(&side, &accent) })
+    Ok(if slug == SCHEMES[0].slug {
+        String::new()
+    } else {
+        variables(&side, &accent)
+    })
 }
 
 fn variables(side: &str, accent: &str) -> String {

@@ -41,7 +41,10 @@ pub async fn load() -> laravel::Result<Sidebars> {
 }
 
 async fn unserialized(option: &str) -> laravel::Result<Value> {
-    Ok(options::get(option).await?.and_then(|text| php::unserialize(&text)).unwrap_or_default())
+    Ok(options::get(option)
+        .await?
+        .and_then(|text| php::unserialize(&text))
+        .unwrap_or_default())
 }
 
 /// A block widget that WordPress fills in while rendering: its heading and the
@@ -75,12 +78,19 @@ async fn from_wordpress() -> laravel::Result<Sidebars> {
         return Ok(Sidebars::new());
     };
     let mut sidebars = Sidebars::new();
-    let used = areas.iter().filter(|(name, _)| !name.ends_with("_inactive_widgets") || name.as_str() == "array_version");
+    let used = areas
+        .iter()
+        .filter(|(name, _)| !name.ends_with("_inactive_widgets") || name.as_str() == "array_version");
 
     for ((_, ids), target) in used.zip(["sidebar-1", "footer-1"]) {
         let mut widgets = Vec::new();
 
-        for id in ids.as_object().into_iter().flat_map(|ids| ids.values()).filter_map(Value::as_str) {
+        for id in ids
+            .as_object()
+            .into_iter()
+            .flat_map(|ids| ids.values())
+            .filter_map(Value::as_str)
+        {
             let Some((base, number)) = id.rsplit_once('-') else {
                 continue;
             };
@@ -94,7 +104,11 @@ async fn from_wordpress() -> laravel::Result<Sidebars> {
                     // Archives have no counterpart, so that widget is left out.
                     Some((_, "")) => continue,
                     Some((title, kind)) => {
-                        widgets.push(Widget { kind: kind.to_owned(), title, content: String::new() });
+                        widgets.push(Widget {
+                            kind: kind.to_owned(),
+                            title,
+                            content: String::new(),
+                        });
                         continue;
                     }
                     None => ("html", text("content")),
@@ -107,7 +121,11 @@ async fn from_wordpress() -> laravel::Result<Sidebars> {
                 _ => continue,
             };
 
-            widgets.push(Widget { kind: kind.to_owned(), title: text("title"), content });
+            widgets.push(Widget {
+                kind: kind.to_owned(),
+                title: text("title"),
+                content,
+            });
         }
 
         sidebars.insert(target.to_owned(), widgets);
@@ -135,7 +153,12 @@ pub async fn body(widget: &Widget, extensions: &Extensions) -> laravel::Result<S
         "text" => format::autop(&escape(&widget.content)),
         "html" => extensions.do_shortcodes(&widget.content),
         "recent_posts" => {
-            let found = posts::list(&Filter { limit: number, ..Filter::default() }).await?.0;
+            let found = posts::list(&Filter {
+                limit: number,
+                ..Filter::default()
+            })
+            .await?
+            .0;
             list(found.iter().map(|post| (post.url(), post.title.clone())))
         }
         "recent_comments" => {
@@ -157,13 +180,27 @@ pub async fn body(widget: &Widget, extensions: &Extensions) -> laravel::Result<S
         }
         "categories" => {
             let found = terms::all("category").await?;
-            list(found.iter().filter(|term| term.count > 0).map(|term| (term.url(), term.name.clone())))
+            list(
+                found
+                    .iter()
+                    .filter(|term| term.count > 0)
+                    .map(|term| (term.url(), term.name.clone())),
+            )
         }
         "pages" => {
-            let found = posts::list(&Filter { post_type: "page", limit: 50, ..Filter::default() }).await?.0;
+            let found = posts::list(&Filter {
+                post_type: "page",
+                limit: 50,
+                ..Filter::default()
+            })
+            .await?
+            .0;
             list(found.iter().map(|post| (post.url(), post.title.clone())))
         }
-        "search" => "<form action=\"/\" method=\"get\"><input type=\"search\" name=\"s\" placeholder=\"Search…\"></form>".to_owned(),
+        "search" => {
+            "<form action=\"/\" method=\"get\"><input type=\"search\" name=\"s\" placeholder=\"Search…\"></form>"
+                .to_owned()
+        }
         custom => extensions.widget(custom, &widget.content).unwrap_or_default(),
     })
 }
@@ -176,7 +213,11 @@ pub async fn render(extensions: &Extensions) -> laravel::Result<BTreeMap<String,
         let mut html = String::new();
 
         for widget in &widgets {
-            let title = if widget.title.is_empty() { String::new() } else { format!("<h3>{}</h3>", escape(&widget.title)) };
+            let title = if widget.title.is_empty() {
+                String::new()
+            } else {
+                format!("<h3>{}</h3>", escape(&widget.title))
+            };
 
             html.push_str(&format!(
                 "<section class=\"widget widget-{}\">{title}{}</section>",

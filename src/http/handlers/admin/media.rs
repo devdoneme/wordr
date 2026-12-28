@@ -13,7 +13,13 @@ pub async fn index(session: Session) -> laravel::Result<Html> {
     let me = require(&session, "upload_files").await?;
     let files = media::recent(200).await?;
 
-    page("media.html", &session, &me, context! { files => Value::from_serialize(files) }).await
+    page(
+        "media.html",
+        &session,
+        &me,
+        context! { files => Value::from_serialize(files) },
+    )
+    .await
 }
 
 #[laravel::input]
@@ -54,7 +60,13 @@ pub async fn edit(Params(id): Params<i64>, session: Session) -> laravel::Result<
     let me = require(&session, "upload_files").await?;
     let file = manageable(&me, id).await?;
 
-    page("media-edit.html", &session, &me, context! { file => Value::from_serialize(file) }).await
+    page(
+        "media-edit.html",
+        &session,
+        &me,
+        context! { file => Value::from_serialize(file) },
+    )
+    .await
 }
 
 #[laravel::input]
@@ -77,7 +89,11 @@ pub async fn update(Params(id): Params<i64>, session: Session, request: Request)
             back(&session, "/wordr-admin/media", "Deleted.")
         }
         Some("rotate") => {
-            let notice = if media::rotate(id).await? { "Rotated." } else { "This file cannot be rotated." };
+            let notice = if media::rotate(id).await? {
+                "Rotated."
+            } else {
+                "This file cannot be rotated."
+            };
             back(&session, &path, notice)
         }
         _ => {

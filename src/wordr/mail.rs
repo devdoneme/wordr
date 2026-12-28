@@ -5,7 +5,10 @@ use laravel::mail::{self, Message};
 pub async fn send(to: &str, subject: &str, body: &str) {
     let subject = subject.replace(['\r', '\n'], " ");
 
-    if let Err(error) = mail::to(to).send(Message::new().subject(subject).text(body.to_owned())).await {
+    if let Err(error) = mail::to(to)
+        .send(Message::new().subject(subject).text(body.to_owned()))
+        .await
+    {
         tracing::warn!("email to a user failed: {error}");
     }
 }

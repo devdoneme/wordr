@@ -2,8 +2,45 @@ use laravel::http::client::Attachment;
 use laravel::testing::prelude::*;
 
 mod common;
+use common::at;
 
 use common::*;
+
+/// The id of the post with this title. Starter pages and menu items take ids too.
+async fn id_of(title: &str) -> i64 {
+    app::wordr::sql("SELECT CAST(ID AS SIGNED) FROM wordr_posts WHERE post_title = ?")
+        .unwrap()
+        .bind(title)
+        .scalar::<i64>()
+        .await
+        .unwrap()
+        .unwrap_or_default()
+}
+
+#[laravel::test]
+async fn a_fresh_site_has_the_usual_pages_in_its_menus(app: Application) {
+    install(&app).await;
+
+    for (path, text) in [
+        ("/about", "Tell your visitors who you are"),
+        ("/contact", "Questions, feedback or partnership ideas?"),
+        ("/faq", "How do I get started?"),
+        ("/privacy-policy", "What information we collect"),
+        ("/terms-of-service", "Using this site"),
+    ] {
+        app.get(path).await.assert_ok().assert_see(text);
+    }
+
+    // Every theme prints the header menu and the footer menu, so the pages show up in each.
+    let html = app.get("/").await.assert_ok().text();
+    for title in ["About", "Contact", "FAQ", "Privacy Policy", "Terms of Service"] {
+        assert!(html.contains(&format!(">{title}</a>")), "{title} is missing from the menus");
+    }
+    assert!(
+        html.matches(">Privacy Policy</a>").count() >= 2,
+        "the privacy policy is in the header and the footer"
+    );
+}
 
 #[laravel::test]
 async fn a_fresh_site_serves_posts_pages_and_feed(app: Application) {
@@ -13,16 +50,16 @@ async fn a_fresh_site_serves_posts_pages_and_feed(app: Application) {
         .await
         .assert_ok()
         .assert_see("Hello world!")
-        .assert_see("Sample Page");
+        .assert_see("About");
     app.get("/hello-world")
         .await
         .assert_ok()
         .assert_see("Welcome to WordR")
         .assert_see("Uncategorized");
-    app.get("/sample-page")
+    app.get("/about")
         .await
         .assert_ok()
-        .assert_see("This is an example page.");
+        .assert_see("Tell your visitors who you are");
     app.get("/?p=1").await.assert_ok().assert_see("Welcome to WordR");
     app.get("/category/uncategorized")
         .await
@@ -60,18 +97,18 @@ async fn the_admin_requires_a_login_and_a_capability(app: Application) {
     let admin = login(&app, "admin").await;
 
     for path in [
-        "/wordr-admin",
-        "/wordr-admin/edit",
-        "/wordr-admin/edit?post_type=page",
-        "/wordr-admin/post-new",
-        "/wordr-admin/post/1",
-        "/wordr-admin/terms",
-        "/wordr-admin/comments",
-        "/wordr-admin/media",
-        "/wordr-admin/users",
-        "/wordr-admin/themes",
-        "/wordr-admin/plugins",
-        "/wordr-admin/settings",
+        &at(&admin, "/wordr-admin"),
+        &at(&admin, "/wordr-admin/edit"),
+        &at(&admin, "/wordr-admin/edit?post_type=page"),
+        &at(&admin, "/wordr-admin/post-new"),
+        &at(&admin, "/wordr-admin/post/1"),
+        &at(&admin, "/wordr-admin/terms"),
+        &at(&admin, "/wordr-admin/comments"),
+        &at(&admin, "/wordr-admin/media"),
+        &at(&admin, "/wordr-admin/users"),
+        &at(&admin, "/wordr-admin/themes"),
+        &at(&admin, "/wordr-admin/plugins"),
+        &at(&admin, "/wordr-admin/settings"),
     ] {
         app.get(path).with_cookies_from(&admin).await.assert_ok();
     }
@@ -79,17 +116,17 @@ async fn the_admin_requires_a_login_and_a_capability(app: Application) {
     add_user(&app, &admin, "carol", "contributor").await;
     let carol = login(&app, "carol").await;
 
-    app.get("/wordr-admin/settings")
+    app.get(at(&carol, "/wordr-admin/settings"))
         .with_cookies_from(&carol)
         .await
         .assert_forbidden();
-    app.get("/wordr-admin/post/1")
+    app.get(at(&carol, "/wordr-admin/post/1"))
         .with_cookies_from(&carol)
         .await
         .assert_forbidden();
 
     // A contributor cannot publish, and their scripts are removed.
-    app.post("/wordr-admin/post-new")
+    app.post(at(&carol, "/wordr-admin/post-new"))
         .with_cookies_from(&carol)
         .form([
             ("post_type", "post"),
@@ -100,7 +137,7 @@ async fn the_admin_requires_a_login_and_a_capability(app: Application) {
         .await
         .assert_redirect();
     app.get("/mine").await.assert_status(404);
-    app.get("/?p=3")
+    app.get(format!("/?p={}", id_of("Mine").await))
         .with_cookies_from(&carol)
         .await
         .assert_ok()
@@ -113,7 +150,7 @@ async fn posts_are_written_and_trashed_from_the_admin(app: Application) {
     install(&app).await;
     let admin = login(&app, "admin").await;
 
-    app.post("/wordr-admin/post-new")
+    app.post(at(&admin, "/wordr-admin/post-new"))
         .with_cookies_from(&admin)
         .form([
             ("post_type", "post"),
@@ -134,7 +171,8 @@ async fn posts_are_written_and_trashed_from_the_admin(app: Application) {
         .assert_see("#rust");
     app.get("/tag/cms").await.assert_ok().assert_see("Xin chào");
 
-    app.post("/wordr-admin/post/3/status")
+    let id = id_of("Xin chào Việt Nam").await;
+    app.post(at(&admin, &format!("/wordr-admin/post/{id}/status")))
         .with_cookies_from(&admin)
         .form([("status", "trash")])
         .await
@@ -158,7 +196,7 @@ async fn comments_wait_for_moderation(app: Application) {
     app.get("/hello-world").await.assert_dont_see("Nice");
 
     let admin = login(&app, "admin").await;
-    app.post("/wordr-admin/comments/1")
+    app.post(at(&admin, "/wordr-admin/comments/1"))
         .with_cookies_from(&admin)
         .form([("action", "approve")])
         .await
@@ -199,7 +237,7 @@ async fn the_rest_api_reads_publicly_and_writes_with_an_app_password(app: Applic
     app.get("/wordr-json/wordr/v2/pages")
         .await
         .assert_ok()
-        .assert_see("sample-page");
+        .assert_see("about");
     app.get("/wordr-json/wordr/v2/users")
         .await
         .assert_ok()
@@ -238,7 +276,7 @@ async fn a_created_plugin_extends_the_site(app: Application) {
     app.command("plugin-activate greeter").await.assert_successful();
 
     let admin = login(&app, "admin").await;
-    app.post("/wordr-admin/post-new")
+    app.post(at(&admin, "/wordr-admin/post-new"))
         .with_cookies_from(&admin)
         .form([
             ("post_type", "post"),
@@ -296,7 +334,9 @@ async fn a_created_theme_and_its_child_change_the_design(app: Application) {
     app.command("theme-activate reef").await.assert_successful();
 
     app.get("/hello-world").await.assert_see("OCEAN Hello world!");
-    app.get("/wordr-content/themes/reef/theme.toml").await.assert_status(404);
+    app.get("/wordr-content/themes/reef/theme.toml")
+        .await
+        .assert_status(404);
 }
 
 #[laravel::test]
@@ -304,18 +344,18 @@ async fn uploads_are_checked_by_content(app: Application) {
     install(&app).await;
     let admin = login(&app, "admin").await;
 
-    app.post("/wordr-admin/media")
+    app.post(at(&admin, "/wordr-admin/media"))
         .with_cookies_from(&admin)
         .attach("file", Attachment::from_data("<script>1</script>", "evil.png"))
         .await
         .assert_redirect();
-    app.post("/wordr-admin/media")
+    app.post(at(&admin, "/wordr-admin/media"))
         .with_cookies_from(&admin)
         .attach("file", Attachment::fake_image("Ảnh bìa.png", 4, 4))
         .await
         .assert_redirect();
 
-    app.get("/wordr-admin/media")
+    app.get(at(&admin, "/wordr-admin/media"))
         .with_cookies_from(&admin)
         .await
         .assert_see("anh-bia")
@@ -337,36 +377,55 @@ async fn addresses_use_the_wordr_prefix(app: Application) {
 async fn the_admin_address_can_be_changed(app: Application) {
     install(&app).await;
     let admin = login(&app, "admin").await;
-    let save = |address: &'static str| [("blogname", "WordR"), ("posts_per_page", "10"), ("timezone_string", "UTC"), ("admin_path", address)];
+    let save = |address: &'static str| {
+        [
+            ("blogname", "WordR"),
+            ("posts_per_page", "10"),
+            ("timezone_string", "UTC"),
+            ("admin_path", address),
+        ]
+    };
 
-    app.post("/wordr-admin/settings")
+    app.post(at(&admin, "/wordr-admin/settings"))
         .with_cookies_from(&admin)
         .form(save("wordr-json"))
         .await
-        .assert_redirect_to("/wordr-admin/settings");
+        .assert_redirect_to(at(&admin, "/wordr-admin/settings"));
 
-    app.post("/wordr-admin/settings")
+    app.post(at(&admin, "/wordr-admin/settings"))
         .with_cookies_from(&admin)
         .form(save("quan-tri"))
         .await
-        .assert_redirect_to("/quan-tri/settings");
+        .assert_redirect_to(at(&admin, "/quan-tri/settings"));
 
-    app.get("/quan-tri/settings")
+    app.get(at(&admin, "/quan-tri/settings"))
         .with_cookies_from(&admin)
         .await
         .assert_ok()
         .assert_see("/quan-tri/settings")
         .assert_dont_see("wordr-admin");
     app.get("/wordr-admin").await.assert_status(404);
-    app.get("/wordr-admin/settings").with_cookies_from(&admin).await.assert_status(404);
-    app.get("/").await.assert_dont_see("quan-tri");
-    app.post("/wordr-login")
-        .form([("log", "admin"), ("pwd", PASSWORD)])
+    app.get(at(&admin, "/wordr-admin/settings"))
+        .with_cookies_from(&admin)
         .await
-        .assert_redirect_to("/quan-tri");
+        .assert_status(404);
+    app.get("/").await.assert_dont_see("quan-tri");
+    let relogin = app
+        .post("/wordr-login")
+        .form([("log", "admin"), ("pwd", PASSWORD)])
+        .await;
+    assert!(
+        relogin
+            .header("location")
+            .unwrap_or_default()
+            .starts_with("/quan-tri?k=")
+    );
 
     app.command("admin-path wordr-admin").await.assert_successful();
-    app.get("/wordr-admin/settings").with_cookies_from(&admin).await.assert_ok();
+    app.get(at(&admin, "/wordr-admin/settings"))
+        .with_cookies_from(&admin)
+        .await
+        .assert_ok();
     app.get("/quan-tri").await.assert_status(404);
 }
 
@@ -375,13 +434,24 @@ async fn the_admin_colours_can_be_chosen(app: Application) {
     install(&app).await;
     let admin = login(&app, "admin").await;
     let save = async |scheme: &str, side: &str| {
-        app.post("/wordr-admin/settings")
+        app.post(at(&admin, "/wordr-admin/settings"))
             .with_cookies_from(&admin)
-            .form([("blogname", "WordR"), ("color_scheme", scheme), ("side_color", side), ("accent_color", "#aa0000")])
+            .form([
+                ("blogname", "WordR"),
+                ("color_scheme", scheme),
+                ("side_color", side),
+                ("accent_color", "#aa0000"),
+            ])
             .await
-            .assert_redirect_to("/wordr-admin/settings");
+            .assert_redirect_to(at(&admin, "/wordr-admin/settings"));
     };
-    let screen = async || app.get("/wordr-admin").with_cookies_from(&admin).await.text().to_string();
+    let screen = async || {
+        app.get(at(&admin, "/wordr-admin"))
+            .with_cookies_from(&admin)
+            .await
+            .text()
+            .to_string()
+    };
 
     save("midnight", "#000000").await;
     assert!(screen().await.contains("--side: #25282b"));
@@ -405,26 +475,35 @@ async fn security_settings_are_enforced(app: Application) {
     let save = async |extra: &[(&str, &str)]| {
         let mut form = vec![("attempts", "2"), ("lockout_minutes", "15"), ("password_min", "12")];
         form.extend_from_slice(extra);
-        app.post("/wordr-admin/security")
+        app.post(at(&admin, "/wordr-admin/security"))
             .with_cookies_from(&admin)
             .form(form)
             .await
-            .assert_redirect_to("/wordr-admin/security");
+            .assert_redirect_to(at(&admin, "/wordr-admin/security"));
     };
 
-    app.get("/wordr-admin/security").with_cookies_from(&admin).await.assert_ok().assert_see("Health check");
+    app.get(at(&admin, "/wordr-admin/security"))
+        .with_cookies_from(&admin)
+        .await
+        .assert_ok()
+        .assert_see("Health check");
     app.get("/author/admin").await.assert_ok();
 
     save(&[("hide_users", "1"), ("lock_files", "1"), ("hsts", "1")]).await;
     app.get("/author/admin").await.assert_status(404);
     app.get("/wordr-json/wordr/v2/users").await.assert_status(401);
     app.post("/xmlrpc.php").await.assert_status(403);
-    app.post("/wordr-admin/theme-editor").with_cookies_from(&admin).await.assert_status(403);
+    app.post(at(&admin, "/wordr-admin/theme-editor"))
+        .with_cookies_from(&admin)
+        .await
+        .assert_status(403);
     assert!(app.get("/").await.header("strict-transport-security").is_some());
 
     // Two wrong passwords lock the account, then the right one is refused too.
     let attempt = async |password: &str| {
-        app.post("/wordr-login").form([("log", "admin"), ("pwd", password)]).await
+        app.post("/wordr-login")
+            .form([("log", "admin"), ("pwd", password)])
+            .await
     };
     attempt("wrong").await.assert_see("wrong password");
     attempt("wrong").await.assert_see("wrong password");
@@ -450,7 +529,11 @@ async fn entries_carry_search_engine_tags(app: Application) {
         ("seo_keyword", "fast pages"),
     ];
 
-    app.post("/wordr-admin/post-new").with_cookies_from(&admin).form(entry).await.assert_redirect();
+    app.post(at(&admin, "/wordr-admin/post-new"))
+        .with_cookies_from(&admin)
+        .form(entry)
+        .await
+        .assert_redirect();
     app.get("/fast-pages")
         .await
         .assert_see("<title>Fast pages for busy teams")
@@ -459,18 +542,32 @@ async fn entries_carry_search_engine_tags(app: Application) {
         .assert_see("application/ld+json")
         .assert_dont_see("noindex");
 
-    app.post("/wordr-admin/seo/check")
+    app.post(at(&admin, "/wordr-admin/seo/check"))
         .with_cookies_from(&admin)
         .form(entry)
         .await
         .assert_ok()
         .assert_see("Keyword is in the title.");
-    app.get("/wordr-admin/seo").with_cookies_from(&admin).await.assert_ok().assert_see("Fast pages");
-    app.get("/sitemap.xml").await.assert_ok().assert_see("/fast-pages</loc>");
-    app.get("/robots.txt").await.assert_see("Sitemap:").assert_dont_see("wordr-admin");
+    app.get(at(&admin, "/wordr-admin/seo"))
+        .with_cookies_from(&admin)
+        .await
+        .assert_ok()
+        .assert_see("Fast pages");
+    app.get("/sitemap.xml")
+        .await
+        .assert_ok()
+        .assert_see("/fast-pages</loc>");
+    app.get("/robots.txt")
+        .await
+        .assert_see("Sitemap:")
+        .assert_dont_see("wordr-admin");
 
     // Turning indexing off hides everything.
-    app.post("/wordr-admin/seo").with_cookies_from(&admin).form([("description", "x")]).await.assert_redirect();
+    app.post(at(&admin, "/wordr-admin/seo"))
+        .with_cookies_from(&admin)
+        .form([("description", "x")])
+        .await
+        .assert_redirect();
     app.get("/fast-pages").await.assert_see("noindex");
     app.get("/sitemap.xml").await.assert_status(404);
     app.get("/robots.txt").await.assert_see("Disallow: /");
@@ -482,16 +579,38 @@ async fn visits_are_counted_without_bots_or_editors(app: Application) {
     let admin = login(&app, "admin").await;
     let browser = "Mozilla/5.0 (iPhone) Mobile Safari";
 
-    app.get("/hello-world").header("user-agent", browser).header("referer", "https://news.example/x").await.assert_ok();
+    app.get("/hello-world")
+        .header("user-agent", browser)
+        .header("referer", "https://news.example/x")
+        .await
+        .assert_ok();
     app.get("/").header("user-agent", browser).await.assert_ok();
     // None of these count.
     app.get("/").header("user-agent", "Googlebot").await.assert_ok();
-    app.get("/").header("user-agent", browser).header("dnt", "1").await.assert_ok();
-    app.get("/").header("user-agent", browser).with_cookies_from(&admin).await.assert_ok();
-    app.get("/nothing-here").header("user-agent", browser).await.assert_status(404);
+    app.get("/")
+        .header("user-agent", browser)
+        .header("dnt", "1")
+        .await
+        .assert_ok();
+    app.get("/")
+        .header("user-agent", browser)
+        .with_cookies_from(&admin)
+        .await
+        .assert_ok();
+    app.get("/nothing-here")
+        .header("user-agent", browser)
+        .await
+        .assert_status(404);
 
-    assert_eq!(app::wordr::analytics::daily(7).await.unwrap().last().map(|day| (day.1, day.2)), Some((2, 1)));
-    app.get("/wordr-admin/analytics?days=7")
+    assert_eq!(
+        app::wordr::analytics::daily(7)
+            .await
+            .unwrap()
+            .last()
+            .map(|day| (day.1, day.2)),
+        Some((2, 1))
+    );
+    app.get(at(&admin, "/wordr-admin/analytics?days=7"))
         .with_cookies_from(&admin)
         .await
         .assert_ok()
@@ -505,11 +624,16 @@ async fn scripts_are_added_and_crawlers_blocked(app: Application) {
     install(&app).await;
     let admin = login(&app, "admin").await;
 
-    app.post("/wordr-admin/scripts")
+    app.post(at(&admin, "/wordr-admin/scripts"))
         .with_cookies_from(&admin)
-        .form([("ga4", "g-abc123"), ("head", "<meta name=\"x\">"), ("body", "<!--top-->"), ("footer", "<!--end-->")])
+        .form([
+            ("ga4", "g-abc123"),
+            ("head", "<meta name=\"x\">"),
+            ("body", "<!--top-->"),
+            ("footer", "<!--end-->"),
+        ])
         .await
-        .assert_redirect_to("/wordr-admin/scripts");
+        .assert_redirect_to(at(&admin, "/wordr-admin/scripts"));
     app.get("/")
         .await
         .assert_see("gtag('config','G-ABC123')")
@@ -518,15 +642,28 @@ async fn scripts_are_added_and_crawlers_blocked(app: Application) {
         .assert_see("<!--end-->");
     app.get("/wordr-admin/scripts").await.assert_redirect_to("/wordr-login");
 
-    app.post("/wordr-admin/security")
+    app.post(at(&admin, "/wordr-admin/security"))
         .with_cookies_from(&admin)
         .form([("block_ai", "1"), ("blocked_bots", "AhrefsBot\nmozilla")])
         .await
         .assert_redirect();
-    app.get("/").header("user-agent", "Mozilla/5.0 (compatible; GPTBot/1.0)").await.assert_status(403);
-    app.get("/").header("user-agent", "AhrefsBot/7.0").await.assert_status(403);
-    app.get("/").header("user-agent", "Mozilla/5.0 Safari").await.assert_ok();
-    app.get("/robots.txt").header("user-agent", "GPTBot").await.assert_ok().assert_see("User-agent: GPTBot");
+    app.get("/")
+        .header("user-agent", "Mozilla/5.0 (compatible; GPTBot/1.0)")
+        .await
+        .assert_status(403);
+    app.get("/")
+        .header("user-agent", "AhrefsBot/7.0")
+        .await
+        .assert_status(403);
+    app.get("/")
+        .header("user-agent", "Mozilla/5.0 Safari")
+        .await
+        .assert_ok();
+    app.get("/robots.txt")
+        .header("user-agent", "GPTBot")
+        .await
+        .assert_ok()
+        .assert_see("User-agent: GPTBot");
     app.get("/wordr-login").header("user-agent", "GPTBot").await.assert_ok();
 }
 
@@ -535,13 +672,13 @@ async fn the_site_and_admin_speak_vietnamese(app: Application) {
     install(&app).await;
     let admin = login(&app, "admin").await;
 
-    app.post("/wordr-admin/settings")
+    app.post(at(&admin, "/wordr-admin/settings"))
         .with_cookies_from(&admin)
         .form([("blogname", "Posts"), ("language", "vi")])
         .await
         .assert_redirect();
 
-    app.get("/wordr-admin")
+    app.get(at(&admin, "/wordr-admin"))
         .with_cookies_from(&admin)
         .await
         .assert_see("<html lang=\"vi\">")
@@ -549,5 +686,36 @@ async fn the_site_and_admin_speak_vietnamese(app: Application) {
         .assert_see("Đăng xuất");
     app.get("/wordr-login").await.assert_see("Quên mật khẩu?");
     // What people write stays as written, even when the catalogue has the word.
-    app.get("/").await.assert_see("lang=\"vi\"").assert_see("Posts").assert_see("Chạy bằng WordR");
+    app.get("/")
+        .await
+        .assert_see("lang=\"vi\"")
+        .assert_see("Posts")
+        .assert_see("Chạy bằng WordR");
+}
+
+#[laravel::test]
+async fn the_admin_pages_need_the_url_token(app: Application) {
+    install(&app).await;
+    let admin = login(&app, "admin").await;
+
+    // Without the token, a signed-in admin is sent to the same page with it; a wrong one gets a 404.
+    app.get("/wordr-admin")
+        .with_cookies_from(&admin)
+        .await
+        .assert_redirect_to(at(&admin, "/wordr-admin"));
+    app.get("/wordr-admin?k=not-the-token")
+        .with_cookies_from(&admin)
+        .await
+        .assert_status(404);
+
+    // The page's own links carry the token, and the page does not hand it to other sites.
+    let page = app.get(at(&admin, "/wordr-admin")).with_cookies_from(&admin).await;
+    page.assert_ok().assert_see("?k=");
+    assert_eq!(page.header("referrer-policy"), Some("no-referrer"));
+
+    // Signed out, the token opens nothing; public pages carry no token.
+    app.get(at(&admin, "/wordr-admin"))
+        .await
+        .assert_redirect_to("/wordr-login");
+    app.get("/").await.assert_ok().assert_dont_see("?k=");
 }

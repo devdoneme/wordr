@@ -7,7 +7,7 @@ use crate::config::Content;
 use crate::plugins;
 use crate::themes::{self, Theme};
 use crate::wordr::packages::{self, Kind};
-use crate::wordr::{admin_path, content_dir, cron, format, network, options, posts, selfupdate, site, terms, users};
+use crate::wordr::{admin_path, content_dir, cron, format, network, options, posts, selfupdate, site, starter, terms, users};
 
 /// Create a new theme in wordr-content/themes.
 #[command("create-theme")]
@@ -159,15 +159,7 @@ pub async fn wordr_install(
     };
     let post_id = posts::insert(&draft).await?;
     terms::sync(post_id, &["category"], &[uncategorized]).await?;
-    posts::insert(&posts::Draft {
-        post_type: "page",
-        title: "Sample Page",
-        content: "This is an example page.",
-        slug: "sample-page",
-        comment_status: "closed",
-        ..draft
-    })
-    .await?;
+    starter::create(author_id, &email).await?;
 
     console.success(format!("Installed. Log in at {url}/wordr-login as `{admin}`."));
 
@@ -259,7 +251,7 @@ async fn run_due_events() -> laravel::Result<()> {
     cron_all(false).await.map(drop)
 }
 
-async fn cron_all(force: bool) -> laravel::Result<Vec<String>> {
+pub(crate) async fn cron_all(force: bool) -> laravel::Result<Vec<String>> {
     if !site::multisite() {
         return cron::tick(force).await;
     }
@@ -268,7 +260,11 @@ async fn cron_all(force: bool) -> laravel::Result<Vec<String>> {
 
     for blog in site::all().await? {
         let events = site::scope(blog.id, cron::tick(force)).await?;
-        ran.extend(events.into_iter().map(|event| format!("{}{}: {event}", blog.domain, blog.path)));
+        ran.extend(
+            events
+                .into_iter()
+                .map(|event| format!("{}{}: {event}", blog.domain, blog.path)),
+        );
     }
 
     Ok(ran)
@@ -279,7 +275,11 @@ async fn cron_all(force: bool) -> laravel::Result<Vec<String>> {
 pub async fn run_cron(console: &mut Console) -> laravel::Result<()> {
     let ran = cron_all(true).await?;
 
-    console.success(if ran.is_empty() { "Nothing was due.".to_owned() } else { format!("Ran: {}", ran.join(", ")) });
+    console.success(if ran.is_empty() {
+        "Nothing was due.".to_owned()
+    } else {
+        format!("Ran: {}", ran.join(", "))
+    });
     Ok(())
 }
 
@@ -319,7 +319,11 @@ pub async fn admin_path_command(
             return Ok(1);
         }
 
-        console.line(format!("{}/{}", options::get_or("home", "").await?, admin_path::current().await?));
+        console.line(format!(
+            "{}/{}",
+            options::get_or("home", "").await?,
+            admin_path::current().await?
+        ));
 
         Ok(0)
     })
@@ -333,9 +337,11 @@ pub async fn site_create(
     domain: String,
     #[arg(long, default_value = "")] title: String,
     /// Sub-directory, for a site at host/folder.
-    #[arg(long, default_value = "")] path: String,
+    #[arg(long, default_value = "")]
+    path: String,
     /// Login of the site's administrator.
-    #[arg(long, default_value = "admin")] owner: String,
+    #[arg(long, default_value = "admin")]
+    owner: String,
     console: &mut Console,
 ) -> laravel::Result<u8> {
     if !site::multisite() {

@@ -108,7 +108,11 @@ pub async fn find(id: i64) -> laravel::Result<Option<User>> {
 }
 
 pub async fn find_by_login(login: &str) -> laravel::Result<Option<User>> {
-    let user = select("WHERE u.user_login = ? OR u.user_email = ?")?.bind(login).bind(login).select_one_as::<User>().await?;
+    let user = select("WHERE u.user_login = ? OR u.user_email = ?")?
+        .bind(login)
+        .bind(login)
+        .select_one_as::<User>()
+        .await?;
 
     super_admins(user).await
 }
@@ -128,7 +132,11 @@ async fn network_admin_list() -> laravel::Result<Option<String>> {
 
     let table = format!("{}sitemeta", site::base_prefix());
 
-    if !db::connection(&laravel::config().database.default)?.schema().has_table(&table).await? {
+    if !db::connection(&laravel::config().database.default)?
+        .schema()
+        .has_table(&table)
+        .await?
+    {
         return Ok(None);
     }
 
@@ -187,46 +195,71 @@ pub async fn set_role(user_id: i64, role: &str) -> laravel::Result<()> {
 /// Takes away a user's role on this site without deleting the account.
 pub async fn remove_from_site(user_id: i64) -> laravel::Result<()> {
     let key = capabilities_key();
-    crate::wordr::sql("DELETE FROM wordr_usermeta WHERE user_id = ? AND meta_key = ?")?.bind(user_id).bind(key).delete().await?;
+    crate::wordr::sql("DELETE FROM wordr_usermeta WHERE user_id = ? AND meta_key = ?")?
+        .bind(user_id)
+        .bind(key)
+        .delete()
+        .await?;
 
     Ok(())
 }
 
 pub async fn set_display_name(user_id: i64, name: &str) -> laravel::Result<()> {
-    crate::wordr::sql("UPDATE wordr_users SET display_name = ? WHERE ID = ?")?.bind(name).bind(user_id).update().await?;
+    crate::wordr::sql("UPDATE wordr_users SET display_name = ? WHERE ID = ?")?
+        .bind(name)
+        .bind(user_id)
+        .update()
+        .await?;
 
     Ok(())
 }
 
 pub async fn set_email(user_id: i64, email: &str) -> laravel::Result<()> {
-    crate::wordr::sql("UPDATE wordr_users SET user_email = ? WHERE ID = ?")?.bind(email).bind(user_id).update().await?;
+    crate::wordr::sql("UPDATE wordr_users SET user_email = ? WHERE ID = ?")?
+        .bind(email)
+        .bind(user_id)
+        .update()
+        .await?;
 
     Ok(())
 }
 
 pub async fn delete(id: i64, reassign_to: i64) -> laravel::Result<()> {
-    crate::wordr::sql("UPDATE wordr_posts SET post_author = ? WHERE post_author = ?")?.bind(reassign_to).bind(id)
+    crate::wordr::sql("UPDATE wordr_posts SET post_author = ? WHERE post_author = ?")?
+        .bind(reassign_to)
+        .bind(id)
         .update()
         .await?;
-    crate::wordr::sql("DELETE FROM wordr_usermeta WHERE user_id = ?")?.bind(id)
+    crate::wordr::sql("DELETE FROM wordr_usermeta WHERE user_id = ?")?
+        .bind(id)
         .delete()
         .await?;
-    crate::wordr::sql("DELETE FROM wordr_users WHERE ID = ?")?.bind(id).delete().await?;
+    crate::wordr::sql("DELETE FROM wordr_users WHERE ID = ?")?
+        .bind(id)
+        .delete()
+        .await?;
 
     Ok(())
 }
 
 pub async fn meta(user_id: i64, key: &str) -> laravel::Result<Option<String>> {
-    crate::wordr::sql("SELECT meta_value FROM wordr_usermeta WHERE user_id = ? AND meta_key = ?")?.bind(user_id).bind(key)
+    crate::wordr::sql("SELECT meta_value FROM wordr_usermeta WHERE user_id = ? AND meta_key = ?")?
+        .bind(user_id)
+        .bind(key)
         .scalar::<String>()
         .await
 }
 
 pub async fn set_meta(user_id: i64, key: &str, value: &str) -> laravel::Result<()> {
-    crate::wordr::sql("DELETE FROM wordr_usermeta WHERE user_id = ? AND meta_key = ?")?.bind(user_id).bind(key)
+    crate::wordr::sql("DELETE FROM wordr_usermeta WHERE user_id = ? AND meta_key = ?")?
+        .bind(user_id)
+        .bind(key)
         .delete()
         .await?;
-    crate::wordr::sql("INSERT INTO wordr_usermeta (user_id, meta_key, meta_value) VALUES (?, ?, ?)")?.bind(user_id).bind(key).bind(value)
+    crate::wordr::sql("INSERT INTO wordr_usermeta (user_id, meta_key, meta_value) VALUES (?, ?, ?)")?
+        .bind(user_id)
+        .bind(key)
+        .bind(value)
         .insert()
         .await?;
 
@@ -250,6 +283,16 @@ pub struct AppPassword {
     pub uuid: String,
     pub name: String,
     pub created: String,
+    /// What the key may do over the REST API: `read`, `edit` or `full`. See `rest_api::scope_allows`.
+    #[serde(default = "full_scope")]
+    pub scope: String,
+    /// A disabled key is refused until it is enabled again.
+    #[serde(default)]
+    pub disabled: bool,
+}
+
+fn full_scope() -> String {
+    "full".to_owned()
 }
 
 const HASHES: &str = "wordr_app_passwords";
@@ -279,35 +322,71 @@ pub async fn create_named_app_password(user_id: i64, name: &str) -> laravel::Res
     Ok(password)
 }
 
+/// The public uuid that identifies a password, as `app_passwords` lists it.
+pub fn app_password_uuid(password: &str) -> String {
+    uuid_of(&sha256(password))
+}
+
+/// The entry of `password`, when it is one of the user's passwords, whether or not it is disabled.
+pub async fn app_password_entry(user_id: i64, password: &str) -> laravel::Result<Option<AppPassword>> {
+    let uuid = app_password_uuid(password);
+
+    Ok(app_passwords(user_id)
+        .await?
+        .into_iter()
+        .find(|entry| entry.uuid == uuid))
+}
+
 pub async fn check_app_password(user_id: i64, password: &str) -> laravel::Result<bool> {
-    Ok(app_password_hashes(user_id).await?.contains(&sha256(password)))
+    Ok(app_password_entry(user_id, password)
+        .await?
+        .is_some_and(|entry| !entry.disabled))
 }
 
 async fn app_password_hashes(user_id: i64) -> laravel::Result<Vec<String>> {
-    Ok(meta(user_id, HASHES).await?.and_then(|value| serde_json::from_str(&value).ok()).unwrap_or_default())
+    Ok(meta(user_id, HASHES)
+        .await?
+        .and_then(|value| serde_json::from_str(&value).ok())
+        .unwrap_or_default())
 }
 
 /// A stable public identifier that does not reveal the stored hash.
 fn uuid_of(hash: &str) -> String {
     let id = sha256(hash);
 
-    format!("{}-{}-{}-{}-{}", &id[..8], &id[8..12], &id[12..16], &id[16..20], &id[20..32])
+    format!(
+        "{}-{}-{}-{}-{}",
+        &id[..8],
+        &id[8..12],
+        &id[12..16],
+        &id[16..20],
+        &id[20..32]
+    )
 }
 
 /// One entry for each stored password, oldest first.
 pub async fn app_passwords(user_id: i64) -> laravel::Result<Vec<AppPassword>> {
-    let names: Vec<AppPassword> = meta(user_id, NAMES).await?.and_then(|value| serde_json::from_str(&value).ok()).unwrap_or_default();
+    let names: Vec<AppPassword> = meta(user_id, NAMES)
+        .await?
+        .and_then(|value| serde_json::from_str(&value).ok())
+        .unwrap_or_default();
 
     Ok(app_password_hashes(user_id)
         .await?
         .iter()
         .map(|hash| {
             let uuid = uuid_of(hash);
-            names.iter().find(|entry| entry.uuid == uuid).cloned().unwrap_or(AppPassword {
-                uuid,
-                name: "Application".to_owned(),
-                created: String::new(),
-            })
+            names
+                .iter()
+                .find(|entry| entry.uuid == uuid)
+                .cloned()
+                .unwrap_or(AppPassword {
+                    uuid,
+                    name: "Application".to_owned(),
+                    created: String::new(),
+                    scope: full_scope(),
+                    disabled: false,
+                })
         })
         .collect())
 }
@@ -320,6 +399,49 @@ pub async fn rename_app_password(user_id: i64, uuid: &str, name: &str) -> larave
     }
 
     set_meta(user_id, NAMES, &serde_json::to_string(&entries)?).await
+}
+
+/// Changes a password's name, scope and whether it is enabled.
+pub async fn update_app_password(
+    user_id: i64,
+    uuid: &str,
+    name: &str,
+    scope: &str,
+    disabled: bool,
+) -> laravel::Result<()> {
+    let mut entries = app_passwords(user_id).await?;
+
+    for entry in entries.iter_mut().filter(|entry| entry.uuid == uuid) {
+        entry.name = name.to_owned();
+        entry.scope = scope.to_owned();
+        entry.disabled = disabled;
+    }
+
+    set_meta(user_id, NAMES, &serde_json::to_string(&entries)?).await
+}
+
+/// Replaces a password with a new key that keeps its name and scope. The old key stops working at once.
+pub async fn regenerate_app_password(user_id: i64, uuid: &str) -> laravel::Result<Option<String>> {
+    let Some(old) = app_passwords(user_id)
+        .await?
+        .into_iter()
+        .find(|entry| entry.uuid == uuid)
+    else {
+        return Ok(None);
+    };
+
+    let password = create_named_app_password(user_id, &old.name).await?;
+    update_app_password(
+        user_id,
+        &app_password_uuid(&password),
+        &old.name,
+        &old.scope,
+        old.disabled,
+    )
+    .await?;
+    revoke_app_passwords(user_id, Some(uuid)).await?;
+
+    Ok(Some(password))
 }
 
 /// Revokes one password, or all of them.
@@ -415,7 +537,11 @@ fn check_phpass(password: &str, hash: &str) -> bool {
 }
 
 async fn column(id: i64, sql: &str) -> laravel::Result<String> {
-    Ok(crate::wordr::sql(sql)?.bind(id).scalar::<String>().await?.unwrap_or_default())
+    Ok(crate::wordr::sql(sql)?
+        .bind(id)
+        .scalar::<String>()
+        .await?
+        .unwrap_or_default())
 }
 
 pub async fn url(id: i64) -> laravel::Result<String> {
@@ -427,7 +553,11 @@ pub async fn registered(id: i64) -> laravel::Result<String> {
 }
 
 pub async fn set_url(id: i64, url: &str) -> laravel::Result<()> {
-    crate::wordr::sql("UPDATE wordr_users SET user_url = ? WHERE ID = ?")?.bind(url).bind(id).update().await?;
+    crate::wordr::sql("UPDATE wordr_users SET user_url = ? WHERE ID = ?")?
+        .bind(url)
+        .bind(id)
+        .update()
+        .await?;
 
     Ok(())
 }

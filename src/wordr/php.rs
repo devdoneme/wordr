@@ -13,14 +13,20 @@ pub fn serialize(value: &Value) -> String {
         Value::String(text) => format!("s:{}:\"{text}\";", text.len()),
         Value::Array(items) => array(items.iter().enumerate().map(|(i, item)| (Value::from(i), item))),
         Value::Object(map) => array(map.iter().map(|(key, item)| {
-            (key.parse::<i64>().map_or_else(|_| Value::from(key.as_str()), Value::from), item)
+            (
+                key.parse::<i64>()
+                    .map_or_else(|_| Value::from(key.as_str()), Value::from),
+                item,
+            )
         })),
     }
 }
 
 fn array<'a>(entries: impl ExactSizeIterator<Item = (Value, &'a Value)>) -> String {
     let length = entries.len();
-    let body: String = entries.map(|(key, item)| serialize(&key) + serialize(item).as_str()).collect();
+    let body: String = entries
+        .map(|(key, item)| serialize(&key) + serialize(item).as_str())
+        .collect();
 
     format!("a:{length}:{{{body}}}")
 }

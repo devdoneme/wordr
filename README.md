@@ -97,7 +97,7 @@ casual scans but does not replace strong passwords.
 | `wordr plugin-activate <slug> --network` | on every site |
 | `wordr self-update` | replace the program with your newer release (`WORDR_UPDATE_URL`) |
 | `wordr multisite-init <host>` / `site-create <host>` | network of sites |
-| `wordr wordr-install` | admin account and starter content |
+| `wordr wordr-install` | admin account, starter content: About, Contact, FAQ, Privacy Policy, Terms of Service, in the header and footer menus |
 | `wordr user-app-password <login>` | password for the REST API |
 | `wordr serve --port 8000` | start the server |
 

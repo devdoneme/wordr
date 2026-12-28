@@ -5,11 +5,11 @@ use serde_json::{Value, json};
 
 use super::posts as rest_posts;
 use super::{Answer, Api, Fail, Out, forbidden, invalid, no_route, not_found, refine};
-use crate::wordr::types::PostType;
 use crate::wordr::media::{self, Attachment};
 use crate::wordr::menus;
 use crate::wordr::posts::{self, Draft, Filter, Post, Query};
 use crate::wordr::terms::{self, Term};
+use crate::wordr::types::PostType;
 use crate::wordr::users::{self, User};
 use crate::wordr::{comments, format, meta, options, site};
 
@@ -95,7 +95,11 @@ async fn terms_route(api: &Api, collection: &str, id: Option<i64>) -> Answer {
     let menu = taxonomy == "nav_menu";
 
     if menu && !api.can("manage_options") && !api.can("edit_posts") {
-        return Ok(Err(if api.user.is_none() { Fail(401, "rest_cannot_view", "Sorry, you are not allowed to do that.") } else { forbidden() }));
+        return Ok(Err(if api.user.is_none() {
+            Fail(401, "rest_cannot_view", "Sorry, you are not allowed to do that.")
+        } else {
+            forbidden()
+        }));
     }
 
     let capability = if menu { "manage_options" } else { "manage_categories" };
@@ -108,7 +112,19 @@ async fn terms_route(api: &Api, collection: &str, id: Option<i64>) -> Answer {
     };
 
     if api.reading() {
-        check!(api.one_of("orderby", &["id", "include", "name", "slug", "include_slugs", "term_group", "description", "count"]));
+        check!(api.one_of(
+            "orderby",
+            &[
+                "id",
+                "include",
+                "name",
+                "slug",
+                "include_slugs",
+                "term_group",
+                "description",
+                "count"
+            ]
+        ));
         if menu && api.params.contains_key("post") {
             return Ok(Err(forbidden()));
         }
@@ -120,8 +136,14 @@ async fn terms_route(api: &Api, collection: &str, id: Option<i64>) -> Answer {
                 let post = api.number("post");
                 let all = match post {
                     Some(post) => {
-                        let readable = posts::find(post).await?.is_some_and(|p| p.is_public() && p.password.is_empty());
-                        let found = if readable || api.can("edit_others_posts") { terms::for_post(post).await? } else { Vec::new() };
+                        let readable = posts::find(post)
+                            .await?
+                            .is_some_and(|p| p.is_public() && p.password.is_empty());
+                        let found = if readable || api.can("edit_others_posts") {
+                            terms::for_post(post).await?
+                        } else {
+                            Vec::new()
+                        };
                         found.into_iter().filter(|t| t.taxonomy == taxonomy).collect()
                     }
                     None => terms::all(taxonomy).await?,
@@ -147,7 +169,11 @@ async fn terms_route(api: &Api, collection: &str, id: Option<i64>) -> Answer {
         };
         // Terms cannot be trashed.
         if !api.flag("force") {
-            return Ok(Err(Fail(501, "rest_trash_not_supported", "Terms do not support trashing. Set 'force=true' to delete.")));
+            return Ok(Err(Fail(
+                501,
+                "rest_trash_not_supported",
+                "Terms do not support trashing. Set 'force=true' to delete.",
+            )));
         }
         let previous = term(api, &found).await?;
         terms::delete(found.taxonomy_id).await?;
@@ -169,10 +195,17 @@ async fn terms_route(api: &Api, collection: &str, id: Option<i64>) -> Answer {
                 return Ok(Err(invalid("A name is required.")));
             }
             if terms::find(taxonomy, &format::slugify(&name)).await?.is_some() {
-                return Ok(Err(Fail(400, "term_exists", "A term with the name provided already exists.")));
+                return Ok(Err(Fail(
+                    400,
+                    "term_exists",
+                    "A term with the name provided already exists.",
+                )));
             }
             let taxonomy_id = terms::ensure(taxonomy, &name).await?;
-            let made = terms::all(taxonomy).await?.into_iter().find(|t| t.taxonomy_id == taxonomy_id);
+            let made = terms::all(taxonomy)
+                .await?
+                .into_iter()
+                .find(|t| t.taxonomy_id == taxonomy_id);
             let Some(made) = made else {
                 return Ok(Err(not_found()));
             };
@@ -187,7 +220,9 @@ async fn terms_route(api: &Api, collection: &str, id: Option<i64>) -> Answer {
     terms::set_details(
         found.taxonomy_id,
         &api.text("description").unwrap_or(details.0),
-        api.number("parent").filter(|parent| *parent != found.id).unwrap_or(details.1),
+        api.number("parent")
+            .filter(|parent| *parent != found.id)
+            .unwrap_or(details.1),
     )
     .await?;
 
@@ -252,11 +287,17 @@ async fn comment(api: &Api, c: &comments::Comment) -> laravel::Result<Value> {
 /// Approved comments on published, unprotected posts are public.
 async fn comment_visible(api: &Api, c: &comments::Comment) -> laravel::Result<bool> {
     Ok(api.can("moderate_comments")
-        || (c.approved == "1" && posts::find(c.post_id).await?.is_some_and(|p| p.is_public() && p.password.is_empty())))
+        || (c.approved == "1"
+            && posts::find(c.post_id)
+                .await?
+                .is_some_and(|p| p.is_public() && p.password.is_empty())))
 }
 
 async fn listed_comments(api: &Api) -> laravel::Result<Result<Out, Fail>> {
-    if let Err(fail) = api.one_of("orderby", &["date", "date_gmt", "id", "include", "post", "parent", "type"]) {
+    if let Err(fail) = api.one_of(
+        "orderby",
+        &["date", "date_gmt", "id", "include", "post", "parent", "type"],
+    ) {
         return Ok(Err(fail));
     }
 
@@ -477,13 +518,15 @@ pub async fn upload(api: &Api, sent: Option<UploadedFile>) -> Answer {
     };
     let extension = sent.extension().unwrap_or_default().to_owned();
 
-    Ok(match media::store(user.id, sent.client_name(), &extension, sent.bytes().await?.to_vec()).await? {
-        Ok(id) => match media::find(id).await? {
-            Some(found) => Ok(Out::Created(file(api, &found).await?)),
-            None => Err(not_found()),
+    Ok(
+        match media::store(user.id, sent.client_name(), &extension, sent.bytes().await?.to_vec()).await? {
+            Ok(id) => match media::find(id).await? {
+                Some(found) => Ok(Out::Created(file(api, &found).await?)),
+                None => Err(not_found()),
+            },
+            Err(_) => Err(invalid("That file is not allowed.")),
         },
-        Err(_) => Err(invalid("That file is not allowed.")),
-    })
+    )
 }
 
 async fn media_list(api: &Api) -> Answer {
@@ -497,11 +540,22 @@ async fn media_list(api: &Api) -> Answer {
         show_in_rest: true,
     };
     // `status` was checked against the attachment list above.
-    let mut wanted = check!(rest_posts::query(api, &kind).or_else(|fail| if api.params.contains_key("status") { Ok(Query::default()) } else { Err(fail) }));
+    let mut wanted = check!(
+        rest_posts::query(api, &kind).or_else(|fail| if api.params.contains_key("status") {
+            Ok(Query::default())
+        } else {
+            Err(fail)
+        })
+    );
     wanted.post_type = kind.name;
     wanted.statuses = api.list("status").unwrap_or_else(|| vec!["inherit".to_owned()]);
     wanted.mime = api.text("mime_type").or_else(|| {
-        api.text("media_type").map(|kind| format!("{}/%", kind.chars().filter(char::is_ascii_alphabetic).collect::<String>()))
+        api.text("media_type").map(|kind| {
+            format!(
+                "{}/%",
+                kind.chars().filter(char::is_ascii_alphabetic).collect::<String>()
+            )
+        })
     });
 
     let (posts, total) = posts::query(&wanted).await?;
@@ -514,7 +568,10 @@ async fn media_list(api: &Api) -> Answer {
         }
     }
 
-    Ok(Ok(Out::Page(items, if posts.is_empty() && api.page() <= 1 { 0 } else { total })))
+    Ok(Ok(Out::Page(
+        items,
+        if posts.is_empty() && api.page() <= 1 { 0 } else { total },
+    )))
 }
 
 /// Uploaded files may be listed by the people who upload; a single file is
@@ -532,14 +589,22 @@ async fn media_route(api: &Api, id: Option<i64>, action: Option<&str>) -> Answer
     };
     let owner = posts::find(id).await?.map(|post| post.author_id);
     let parent = posts::details(id).await?.parent;
-    let attached = parent > 0 && posts::find(parent).await?.is_some_and(|p| p.is_public() && p.password.is_empty());
-    let mine = api.user.as_ref().is_some_and(|user| {
-        user.can("upload_files") && (owner == Some(user.id) || user.can("edit_others_posts"))
-    });
+    let attached = parent > 0
+        && posts::find(parent)
+            .await?
+            .is_some_and(|p| p.is_public() && p.password.is_empty());
+    let mine = api
+        .user
+        .as_ref()
+        .is_some_and(|user| user.can("upload_files") && (owner == Some(user.id) || user.can("edit_others_posts")));
 
     if api.reading() && action.is_none() {
         let readable = attached || api.can("upload_files");
-        return Ok(if readable { Ok(Out::One(file(api, &found).await?)) } else { Err(forbidden()) });
+        return Ok(if readable {
+            Ok(Out::One(file(api, &found).await?))
+        } else {
+            Err(forbidden())
+        });
     }
     if !mine {
         check!(api.me());
@@ -564,12 +629,22 @@ async fn media_route(api: &Api, id: Option<i64>, action: Option<&str>) -> Answer
             return Ok(Ok(Out::One(json!({ "deleted": true, "previous": previous }))));
         }
         None => {
-            media::update(id, &api.text("title").unwrap_or(found.title), &api.text("alt_text").unwrap_or(found.alt)).await?;
+            media::update(
+                id,
+                &api.text("title").unwrap_or(found.title),
+                &api.text("alt_text").unwrap_or(found.alt),
+            )
+            .await?;
 
             if api.params.contains_key("caption") || api.params.contains_key("description") {
                 let old = posts::find(id).await?.unwrap_or_default();
                 let clean = |text: String| format::kses(&text);
-                media::set_texts(id, &api.text("caption").map_or(old.excerpt, clean), &api.text("description").map_or(old.content, clean)).await?;
+                media::set_texts(
+                    id,
+                    &api.text("caption").map_or(old.excerpt, clean),
+                    &api.text("description").map_or(old.content, clean),
+                )
+                .await?;
             }
         }
     }
@@ -594,7 +669,10 @@ const CAPABILITIES: &str = "switch_themes edit_themes activate_plugins edit_plug
 
 async fn account(api: &Api, user: &User) -> laravel::Result<Value> {
     let get = async |key: &str| -> laravel::Result<String> { Ok(users::meta(user.id, key).await?.unwrap_or_default()) };
-    let own = api.user.as_ref().is_some_and(|me| me.id == user.id || me.can("manage_options"));
+    let own = api
+        .user
+        .as_ref()
+        .is_some_and(|me| me.id == user.id || me.can("manage_options"));
     let mut value = json!({
         "id": user.id,
         "name": user.display_name,
@@ -623,7 +701,11 @@ async fn account(api: &Api, user: &User) -> laravel::Result<Value> {
         value["last_name"] = json!(get("last_name").await?);
         value["nickname"] = json!(get("nickname").await?);
         let locale = get("locale").await?;
-        value["locale"] = json!(if locale.is_empty() { options::get_or("WORDRLANG", "en_US").await? } else { locale });
+        value["locale"] = json!(if locale.is_empty() {
+            options::get_or("WORDRLANG", "en_US").await?
+        } else {
+            locale
+        });
         value["meta"] = json!({ "persisted_preferences": [] });
         value["registered_date"] = json!(users::registered(user.id).await?.replace(' ', "T"));
     }
@@ -632,7 +714,13 @@ async fn account(api: &Api, user: &User) -> laravel::Result<Value> {
 }
 
 async fn has_published(user_id: i64) -> laravel::Result<bool> {
-    Ok(posts::list(&Filter { author_id: user_id, limit: 0, ..Filter::default() }).await?.1 > 0)
+    Ok(posts::list(&Filter {
+        author_id: user_id,
+        limit: 0,
+        ..Filter::default()
+    })
+    .await?
+    .1 > 0)
 }
 
 /// Who may change an account's sign-in details: the person themselves, or an
@@ -657,7 +745,11 @@ async fn save_user(api: &Api, id: Option<i64>) -> Answer {
     if role.as_ref().is_some_and(|role| !users::ROLES.contains(&role.as_str())) {
         return Ok(Err(invalid("Unknown role.")));
     }
-    if !email.is_empty() && users::find_by_login(&email).await?.is_some_and(|other| Some(other.id) != id) {
+    if !email.is_empty()
+        && users::find_by_login(&email)
+            .await?
+            .is_some_and(|other| Some(other.id) != id)
+    {
         return Ok(Err(invalid("That email is already used.")));
     }
 
@@ -749,7 +841,19 @@ async fn users_route(api: &Api, path: &[&str]) -> Answer {
         if api.method == "POST" {
             return save_user(api, None).await;
         }
-        check!(api.one_of("orderby", &["id", "include", "name", "registered_date", "slug", "include_slugs", "email", "url"]));
+        check!(api.one_of(
+            "orderby",
+            &[
+                "id",
+                "include",
+                "name",
+                "registered_date",
+                "slug",
+                "include_slugs",
+                "email",
+                "url"
+            ]
+        ));
         check!(api.one_of("search_columns", &["id", "username", "slug", "email", "name"]));
 
         let roles = api.list("roles");
@@ -762,8 +866,12 @@ async fn users_route(api: &Api, path: &[&str]) -> Answer {
             let listed = (api.can("manage_options") && user.is_member()) || has_published(user.id).await?;
 
             if listed
-                && roles.as_ref().is_none_or(|roles| roles.iter().any(|role| role == user.role()))
-                && capabilities.as_ref().is_none_or(|all| all.iter().all(|capability| user.can(capability)))
+                && roles
+                    .as_ref()
+                    .is_none_or(|roles| roles.iter().any(|role| role == user.role()))
+                && capabilities
+                    .as_ref()
+                    .is_none_or(|all| all.iter().all(|capability| user.can(capability)))
                 && (!authors_only || user.can("edit_posts") || has_published(user.id).await?)
             {
                 items.push(account(api, &user).await?);
@@ -774,10 +882,27 @@ async fn users_route(api: &Api, path: &[&str]) -> Answer {
     };
 
     if api.reading() {
-        let allowed = api.user.as_ref().is_some_and(|me| me.id == id || me.can("manage_options"));
+        let allowed = api
+            .user
+            .as_ref()
+            .is_some_and(|me| me.id == id || me.can("manage_options"));
 
         return Ok(match users::find(id).await? {
-            Some(user) if allowed || has_published(id).await? => Ok(Out::One(account(api, &user).await?)),
+            Some(user) if allowed || has_published(id).await? => {
+                let mut value = account(api, &user).await?;
+                // The user who is signed in can see which connector key the request used, and its scope.
+                if api.me().ok().is_some_and(|me| me.id == user.id)
+                    && let Some(signed) = api.signed_by.as_deref()
+                    && let Some(entry) = users::app_passwords(user.id)
+                        .await?
+                        .into_iter()
+                        .find(|entry| entry.uuid == signed)
+                {
+                    value["connector"] =
+                        json!({ "name": entry.name, "scope": entry.scope, "enabled": !entry.disabled });
+                }
+                Ok(Out::One(value))
+            }
             _ => Err(not_found()),
         });
     }
@@ -800,7 +925,11 @@ async fn users_route(api: &Api, path: &[&str]) -> Answer {
         users::remove_from_site(id).await?;
     } else {
         if !api.flag("force") {
-            return Ok(Err(Fail(501, "rest_trash_not_supported", "Users do not support trashing. Set 'force=true' to delete.")));
+            return Ok(Err(Fail(
+                501,
+                "rest_trash_not_supported",
+                "Users do not support trashing. Set 'force=true' to delete.",
+            )));
         }
         let reassign = api.number("reassign").filter(|other| *other != id).unwrap_or(me.id);
         users::delete(id, reassign).await?;
@@ -812,6 +941,7 @@ async fn users_route(api: &Api, path: &[&str]) -> Answer {
 fn password_record(entry: &users::AppPassword) -> Value {
     json!({
         "uuid": entry.uuid, "app_id": "", "name": entry.name, "created": entry.created.replace(' ', "T"),
+        "scope": entry.scope, "enabled": !entry.disabled,
         "last_used": null, "last_ip": null, "_links": {},
     })
 }
@@ -837,14 +967,26 @@ async fn application_passwords(api: &Api, id: i64, uuid: Option<&str>) -> Answer
             if name.trim().is_empty() {
                 return Ok(Err(invalid("A name is required.")));
             }
+            let scope = api.text("scope").unwrap_or_else(|| "full".to_owned());
+            if !matches!(scope.as_str(), "read" | "edit" | "full") {
+                return Ok(Err(invalid("The scope must be read, edit or full.")));
+            }
             let password = users::create_named_app_password(id, name.trim()).await?;
+            users::update_app_password(id, &users::app_password_uuid(&password), name.trim(), &scope, false).await?;
             let entry = users::app_passwords(id).await?.pop();
             let mut value = entry.as_ref().map_or_else(|| json!({}), password_record);
             value["password"] = json!(password);
             Ok(Out::Created(value))
         }
-        // Which of one's passwords signed this request is not tracked.
-        Some("introspect") => Err(not_found()),
+        // The password that signed this request, when it is one of this user's.
+        Some("introspect") => match api
+            .signed_by
+            .as_deref()
+            .and_then(|signed| entries.iter().find(|entry| entry.uuid == signed))
+        {
+            Some(entry) if api.reading() => Ok(Out::One(password_record(entry))),
+            _ => Err(not_found()),
+        },
         Some(uuid) => match entries.iter().find(|entry| entry.uuid == uuid) {
             None => Err(not_found()),
             Some(entry) if api.reading() => Ok(Out::One(password_record(entry))),
@@ -853,11 +995,35 @@ async fn application_passwords(api: &Api, id: i64, uuid: Option<&str>) -> Answer
                 users::revoke_app_passwords(id, Some(uuid)).await?;
                 Ok(Out::One(json!({ "deleted": true, "previous": previous })))
             }
+            // Renewing replaces the key: the answer carries the new password once, and the old one stops working.
+            Some(_) if api.flag("renew") => match users::regenerate_app_password(id, uuid).await? {
+                Some(password) => {
+                    let fresh = users::app_passwords(id)
+                        .await?
+                        .into_iter()
+                        .find(|item| item.uuid == users::app_password_uuid(&password));
+                    let mut value = fresh.as_ref().map_or_else(|| json!({}), password_record);
+                    value["password"] = json!(password);
+                    Ok(Out::One(value))
+                }
+                None => Err(not_found()),
+            },
             Some(entry) => {
                 let name = api.text("name").unwrap_or_else(|| entry.name.clone());
-                users::rename_app_password(id, uuid, &name).await?;
+                let scope = api.text("scope").unwrap_or_else(|| entry.scope.clone());
+                if !matches!(scope.as_str(), "read" | "edit" | "full") {
+                    return Ok(Err(invalid("The scope must be read, edit or full.")));
+                }
+                let enabled = if api.params.contains_key("enabled") {
+                    api.flag("enabled")
+                } else {
+                    !entry.disabled
+                };
+                users::update_app_password(id, uuid, &name, &scope, !enabled).await?;
                 let mut value = password_record(entry);
                 value["name"] = json!(name);
+                value["scope"] = json!(scope);
+                value["enabled"] = json!(enabled);
                 Ok(Out::One(value))
             }
         },
@@ -894,7 +1060,10 @@ async fn menu_item(api: &Api, post: &Post) -> laravel::Result<Value> {
         _ => {}
     }
 
-    let menu = terms::for_post(post.id).await?.into_iter().find(|t| t.taxonomy == "nav_menu");
+    let menu = terms::for_post(post.id)
+        .await?
+        .into_iter()
+        .find(|t| t.taxonomy == "nav_menu");
 
     Ok(json!({
         "id": post.id,
@@ -924,10 +1093,12 @@ async fn menu_items(api: &Api, id: Option<i64>) -> Answer {
     check!(api.require("edit_posts"));
 
     let found = match id {
-        Some(id) => Some(match posts::find(id).await?.filter(|p| p.post_type == "nav_menu_item") {
-            Some(found) => found,
-            None => return Ok(Err(not_found())),
-        }),
+        Some(id) => Some(
+            match posts::find(id).await?.filter(|p| p.post_type == "nav_menu_item") {
+                Some(found) => found,
+                None => return Ok(Err(not_found())),
+            },
+        ),
         None => None,
     };
 
@@ -949,7 +1120,10 @@ async fn menu_items(api: &Api, id: Option<i64>) -> Answer {
                 }
                 // Items are read in menu order unless asked otherwise.
                 wanted.ascending = api.text("order").as_deref() != Some("desc");
-                for (name, group) in [("menus", &mut wanted.terms), ("menus_exclude", &mut wanted.terms_excluded)] {
+                for (name, group) in [
+                    ("menus", &mut wanted.terms),
+                    ("menus_exclude", &mut wanted.terms_excluded),
+                ] {
                     if let Some(ids) = api.ids(name) {
                         group.push(("nav_menu".to_owned(), ids));
                     }
@@ -983,23 +1157,31 @@ async fn menu_items(api: &Api, id: Option<i64>) -> Answer {
     let creating = found.is_none();
     let previous = match &found {
         Some(found) => menu_item(api, found).await?,
-        None => json!({ "type": "custom", "object": "custom", "object_id": 0, "url": "", "parent": 0, "menus": 0, "menu_order": 0 }),
+        None => {
+            json!({ "type": "custom", "object": "custom", "object_id": 0, "url": "", "parent": 0, "menus": 0, "menu_order": 0 })
+        }
     };
-    let field = |name: &str| api.text(name).unwrap_or_else(|| match &previous[name] {
-        Value::String(text) => text.clone(),
-        other => other.to_string(),
-    });
+    let field = |name: &str| {
+        api.text(name).unwrap_or_else(|| match &previous[name] {
+            Value::String(text) => text.clone(),
+            other => other.to_string(),
+        })
+    };
     let (kind, url) = (field("type"), field("url"));
 
     if !["custom", "post_type", "taxonomy"].contains(&kind.as_str()) {
         return Ok(Err(invalid("Unknown menu item type.")));
     }
     if kind == "custom" && !menus::is_safe_url(&url) {
-        return Ok(Err(invalid("Enter an http, https, mailto, tel or site-relative address.")));
+        return Ok(Err(invalid(
+            "Enter an http, https, mailto, tel or site-relative address.",
+        )));
     }
 
     // `previous` was built for reading; the stored title is the post's own.
-    let title = api.text("title").unwrap_or_else(|| found.as_ref().map_or_else(String::new, |f| f.title.clone()));
+    let title = api
+        .text("title")
+        .unwrap_or_else(|| found.as_ref().map_or_else(String::new, |f| f.title.clone()));
     let draft = Draft {
         author_id: me.id,
         post_type: "nav_menu_item",
@@ -1025,7 +1207,14 @@ async fn menu_items(api: &Api, id: Option<i64>) -> Answer {
         ("_menu_item_object_id", field("object_id")),
         ("_menu_item_url", if kind == "custom" { url } else { String::new() }),
         ("_menu_item_menu_item_parent", field("parent")),
-        ("_menu_item_target", if api.text("target").as_deref() == Some("_blank") { "_blank".to_owned() } else { String::new() }),
+        (
+            "_menu_item_target",
+            if api.text("target").as_deref() == Some("_blank") {
+                "_blank".to_owned()
+            } else {
+                String::new()
+            },
+        ),
     ] {
         meta::set(id, key, &value).await?;
     }
@@ -1072,7 +1261,11 @@ async fn menu_item_autosaves(api: &Api, id: i64, autosave: Option<&str>) -> Answ
     Ok(match autosave {
         None if api.reading() => Ok(Out::All(found)),
         None => found.pop().map(Out::One).ok_or_else(not_found),
-        Some(wanted) => found.into_iter().find(|v| v["id"].as_i64() == wanted.parse().ok()).map(Out::One).ok_or_else(not_found),
+        Some(wanted) => found
+            .into_iter()
+            .find(|v| v["id"].as_i64() == wanted.parse().ok())
+            .map(Out::One)
+            .ok_or_else(not_found),
     })
 }
 
@@ -1083,13 +1276,23 @@ async fn menu_locations(api: &Api, name: Option<&str>) -> Answer {
 
     for (location, label) in menus::LOCATIONS {
         let assigned = menus::assigned(location).await?;
-        let menu = terms::all("nav_menu").await?.into_iter().find(|t| t.taxonomy_id == assigned).map_or(0, |t| t.id);
+        let menu = terms::all("nav_menu")
+            .await?
+            .into_iter()
+            .find(|t| t.taxonomy_id == assigned)
+            .map_or(0, |t| t.id);
         found.push((location, json!({ "name": location, "description": label, "menu": menu, "_links": api.links("menu-locations", location) })));
     }
 
     Ok(match name {
-        None => Ok(Out::One(Value::Object(found.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()))),
-        Some(name) => found.into_iter().find(|(k, _)| *k == name).map(|(_, v)| Out::One(v)).ok_or_else(not_found),
+        None => Ok(Out::One(Value::Object(
+            found.into_iter().map(|(k, v)| (k.to_owned(), v)).collect(),
+        ))),
+        Some(name) => found
+            .into_iter()
+            .find(|(k, _)| *k == name)
+            .map(|(_, v)| Out::One(v))
+            .ok_or_else(not_found),
     })
 }
 

@@ -34,14 +34,18 @@ pub struct Styles {
 }
 
 fn is_color(value: &str) -> bool {
-    value.strip_prefix('#').is_some_and(|hex| matches!(hex.len(), 3 | 4 | 6 | 8) && hex.chars().all(|c| c.is_ascii_hexdigit()))
+    value
+        .strip_prefix('#')
+        .is_some_and(|hex| matches!(hex.len(), 3 | 4 | 6 | 8) && hex.chars().all(|c| c.is_ascii_hexdigit()))
 }
 
 fn is_length(value: &str) -> bool {
     ["px", "rem", "em", "%"]
         .iter()
         .find_map(|unit| value.strip_suffix(unit))
-        .is_some_and(|number| !number.is_empty() && number.len() <= 5 && number.chars().all(|c| c.is_ascii_digit() || c == '.'))
+        .is_some_and(|number| {
+            !number.is_empty() && number.len() <= 5 && number.chars().all(|c| c.is_ascii_digit() || c == '.')
+        })
 }
 
 fn is_font(value: &str) -> bool {
@@ -122,7 +126,9 @@ pub fn save(theme: &str, layout: &Layout) -> Result<(), &'static str> {
     }
 
     let managed = load(theme).templates;
-    let write = |name: &str, text: String| std::fs::write(folder.join(name), text).map_err(|_| "The theme folder is not writable.");
+    let write = |name: &str, text: String| {
+        std::fs::write(folder.join(name), text).map_err(|_| "The theme folder is not writable.")
+    };
 
     for (name, blocks) in &layout.templates {
         if !TEMPLATES.contains(&name.as_str()) {
@@ -132,12 +138,16 @@ pub fn save(theme: &str, layout: &Layout) -> Result<(), &'static str> {
         let file = format!("{name}.html");
 
         if !managed.contains_key(name) && folder.join(&file).is_file() {
-            std::fs::copy(folder.join(&file), folder.join(format!("{file}.bak"))).map_err(|_| "The theme folder is not writable.")?;
+            std::fs::copy(folder.join(&file), folder.join(format!("{file}.bak")))
+                .map_err(|_| "The theme folder is not writable.")?;
         }
         write(&file, compile(name, blocks, false))?;
     }
 
-    write(FILE, serde_json::to_string_pretty(layout).map_err(|_| "Could not save the layout.")?)
+    write(
+        FILE,
+        serde_json::to_string_pretty(layout).map_err(|_| "Could not save the layout.")?,
+    )
 }
 
 /// Text placed in a template: neither HTML nor template syntax.
@@ -146,7 +156,11 @@ fn text(value: &str) -> String {
 }
 
 fn address(value: &str) -> String {
-    if menus::is_safe_url(value) { text(value) } else { String::new() }
+    if menus::is_safe_url(value) {
+        text(value)
+    } else {
+        String::new()
+    }
 }
 
 /// The source of one template. `preview` marks every block with its position so
@@ -163,7 +177,9 @@ pub fn compile(name: &str, blocks: &[Block], preview: bool) -> String {
              <link rel=\"alternate\" type=\"application/rss+xml\" title=\"{{{{ site.name }}}}\" href=\"/feed\">\n\
              {{{{ wordr_head }}}}\n</head>\n<body class=\"{{{{ body_class }}}}\">\n<div class=\"wrap\">\n<header class=\"site\">\n{body}</header>\n<main>\n"
         ),
-        "footer" => format!("</main>\n<footer class=\"site\">\n{body}</footer>\n</div>\n{{{{ wordr_footer }}}}\n</body>\n</html>\n"),
+        "footer" => format!(
+            "</main>\n<footer class=\"site\">\n{body}</footer>\n</div>\n{{{{ wordr_footer }}}}\n</body>\n</html>\n"
+        ),
         _ => format!("{{% include \"header.html\" %}}\n{body}{{% include \"footer.html\" %}}\n"),
     }
 }
@@ -173,7 +189,11 @@ fn list(blocks: &[Block], parent: &str, in_loop: bool, preview: bool) -> String 
         .iter()
         .enumerate()
         .map(|(index, block)| {
-            let path = if parent.is_empty() { index.to_string() } else { format!("{parent}.{index}") };
+            let path = if parent.is_empty() {
+                index.to_string()
+            } else {
+                format!("{parent}.{index}")
+            };
             let html = render(block, &path, in_loop, preview);
 
             if preview {
@@ -241,17 +261,39 @@ fn render(block: &Block, path: &str, in_loop: bool, preview: bool) -> String {
 
 /// Starting points that look like the default theme.
 pub fn defaults() -> BTreeMap<String, Vec<Block>> {
-    let block = |kind: &str| Block { kind: kind.to_owned(), ..Block::default() };
+    let block = |kind: &str| Block {
+        kind: kind.to_owned(),
+        ..Block::default()
+    };
     let many = |kinds: &[&str]| kinds.iter().map(|kind| block(kind)).collect::<Vec<_>>();
-    let list = Block { children: many(&["post-title", "post-meta", "post-content"]), ..block("post-list") };
-    let missing = Block { attrs: BTreeMap::from([("text".to_owned(), "Page not found".to_owned())]), ..block("heading") };
+    let list = Block {
+        children: many(&["post-title", "post-meta", "post-content"]),
+        ..block("post-list")
+    };
+    let missing = Block {
+        attrs: BTreeMap::from([("text".to_owned(), "Page not found".to_owned())]),
+        ..block("heading")
+    };
 
     [
         ("header", many(&["site-title", "tagline", "navigation", "search"])),
         ("footer", many(&["categories-list", "sidebar", "footer-widgets"])),
         ("index", vec![block("archive-title"), list, block("pagination")]),
-        ("single", many(&["post-title", "post-meta", "featured-image", "post-content", "post-terms", "comments"])),
-        ("page", many(&["post-title", "featured-image", "post-content", "comments"])),
+        (
+            "single",
+            many(&[
+                "post-title",
+                "post-meta",
+                "featured-image",
+                "post-content",
+                "post-terms",
+                "comments",
+            ]),
+        ),
+        (
+            "page",
+            many(&["post-title", "featured-image", "post-content", "comments"]),
+        ),
         ("404", vec![missing]),
     ]
     .into_iter()
@@ -272,9 +314,16 @@ mod tests {
         };
         let source = compile("page", &[block], false);
 
-        assert!(source.contains("<p>&lt;b&gt;&#123;&#123; csrf_token }}&#123;% raw %}</p>"), "{source}");
+        assert!(
+            source.contains("<p>&lt;b&gt;&#123;&#123; csrf_token }}&#123;% raw %}</p>"),
+            "{source}"
+        );
 
-        let styles = Styles { accent: "red;}body{display:none".to_owned(), width: "900px".to_owned(), ..Styles::default() };
+        let styles = Styles {
+            accent: "red;}body{display:none".to_owned(),
+            width: "900px".to_owned(),
+            ..Styles::default()
+        };
 
         assert_eq!(styles.css(), ".wrap{max-width:900px}");
     }
@@ -283,7 +332,10 @@ mod tests {
     fn default_layouts_are_valid_templates() {
         for (name, blocks) in defaults() {
             let source = compile(&name, &blocks, true);
-            assert!(minijinja::Environment::new().add_template("t", &source).is_ok(), "{name}: {source}");
+            assert!(
+                minijinja::Environment::new().add_template("t", &source).is_ok(),
+                "{name}: {source}"
+            );
         }
     }
 }

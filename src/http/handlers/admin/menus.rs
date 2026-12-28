@@ -16,11 +16,23 @@ pub struct MenuQuery {
 pub async fn index(session: Session, Query(query): Query<MenuQuery>) -> laravel::Result<Html> {
     let me = require(&session, "manage_options").await?;
     let all = terms::all("nav_menu").await?;
-    let current = query.menu.filter(|id| all.iter().any(|menu| menu.taxonomy_id == *id))
+    let current = query
+        .menu
+        .filter(|id| all.iter().any(|menu| menu.taxonomy_id == *id))
         .or_else(|| all.first().map(|menu| menu.taxonomy_id))
         .unwrap_or(0);
-    let items = if current > 0 { menus::items(current).await? } else { Vec::new() };
-    let pages = posts::list(&Filter { post_type: "page", limit: 100, ..Filter::default() }).await?.0;
+    let items = if current > 0 {
+        menus::items(current).await?
+    } else {
+        Vec::new()
+    };
+    let pages = posts::list(&Filter {
+        post_type: "page",
+        limit: 100,
+        ..Filter::default()
+    })
+    .await?
+    .0;
     let mut locations = Vec::new();
 
     for (location, label) in menus::LOCATIONS {
@@ -59,7 +71,10 @@ pub async fn update(session: Session, request: Request) -> laravel::Result<Redir
     let me = require(&session, "manage_options").await?;
     let input = request.parse::<MenuForm>()?;
     let mut menu = input.menu.unwrap_or(0);
-    let known = terms::all("nav_menu").await?.iter().any(|term| term.taxonomy_id == menu);
+    let known = terms::all("nav_menu")
+        .await?
+        .iter()
+        .any(|term| term.taxonomy_id == menu);
     let mut notice = "Saved.";
 
     match input.action.as_deref() {
@@ -89,7 +104,15 @@ pub async fn update(session: Session, request: Request) -> laravel::Result<Redir
             match target {
                 Some(Target::Custom(_)) if title.is_empty() => notice = "A custom link needs a title.",
                 Some(target) => {
-                    menus::add_item(menu, &title, target, input.parent.unwrap_or(0), input.order.unwrap_or(0), me.id).await?;
+                    menus::add_item(
+                        menu,
+                        &title,
+                        target,
+                        input.parent.unwrap_or(0),
+                        input.order.unwrap_or(0),
+                        me.id,
+                    )
+                    .await?;
                 }
                 None => notice = "Enter an http, https, mailto, tel or site-relative address.",
             }

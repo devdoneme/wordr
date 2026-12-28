@@ -77,7 +77,11 @@ pub struct PackageUpload {
     package: Option<UploadedFile>,
 }
 
-pub async fn install(Params(kind): Params<String>, session: Session, Valid(upload): Valid<PackageUpload>) -> laravel::Result<Redirect> {
+pub async fn install(
+    Params(kind): Params<String>,
+    session: Session,
+    Valid(upload): Valid<PackageUpload>,
+) -> laravel::Result<Redirect> {
     require(&session, "install_code").await?;
 
     let kind = Kind::parse(&kind).or_abort(404)?;
@@ -108,7 +112,11 @@ pub async fn manage(Params(kind): Params<String>, session: Session, request: Req
     let path = format!("/wordr-admin/{}s", kind.name());
     let notice = match input.action.as_deref() {
         Some("delete") => {
-            if packages::delete(kind, &slug).await? { "Deleted.".to_owned() } else { "Deactivate it on every site first.".to_owned() }
+            if packages::delete(kind, &slug).await? {
+                "Deleted.".to_owned()
+            } else {
+                "Deactivate it on every site first.".to_owned()
+            }
         }
         Some("update") => match packages::update(kind, &slug).await {
             Ok(Some(version)) => format!("Updated to {version}."),

@@ -30,14 +30,28 @@ pub struct Registry {
 }
 
 const RESERVED: [&str; 14] = [
-    "post", "page", "attachment", "revision", "nav_menu_item", "nav_menu", "category", "tag",
-    "post_tag", "author", "feed", "wordr-admin", "wordr-json", "wordr-content",
+    "post",
+    "page",
+    "attachment",
+    "revision",
+    "nav_menu_item",
+    "nav_menu",
+    "category",
+    "tag",
+    "post_tag",
+    "author",
+    "feed",
+    "wordr-admin",
+    "wordr-json",
+    "wordr-content",
 ];
 
 /// A new type or taxonomy name: short, URL-safe and not used by WordPress itself.
 pub fn is_custom_name(name: &str) -> bool {
     (1..=20).contains(&name.len())
-        && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-'))
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-'))
         && name.chars().any(|c| c.is_ascii_alphabetic())
         && !RESERVED.contains(&name)
 }
@@ -60,7 +74,10 @@ impl Default for Registry {
 
         Self {
             post_types: vec![post_type("post", "Posts"), post_type("page", "Pages")],
-            taxonomies: vec![taxonomy("category", "Categories", true), taxonomy("post_tag", "Tags", false)],
+            taxonomies: vec![
+                taxonomy("category", "Categories", true),
+                taxonomy("post_tag", "Tags", false),
+            ],
         }
     }
 }
@@ -75,10 +92,15 @@ impl Registry {
     }
 
     pub fn taxonomies_for(&self, post_type: &str) -> Vec<&Taxonomy> {
-        self.taxonomies.iter().filter(|taxonomy| taxonomy.post_types.iter().any(|t| t == post_type)).collect()
+        self.taxonomies
+            .iter()
+            .filter(|taxonomy| taxonomy.post_types.iter().any(|t| t == post_type))
+            .collect()
     }
 
     pub fn custom_types(&self) -> impl Iterator<Item = &PostType> {
-        self.post_types.iter().filter(|post_type| !matches!(post_type.name.as_str(), "post" | "page"))
+        self.post_types
+            .iter()
+            .filter(|post_type| !matches!(post_type.name.as_str(), "post" | "page"))
     }
 }

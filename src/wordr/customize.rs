@@ -32,14 +32,20 @@ pub struct Setting {
 }
 
 fn is_color(value: &str) -> bool {
-    value.strip_prefix('#').is_some_and(|hex| hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()))
+    value
+        .strip_prefix('#')
+        .is_some_and(|hex| hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()))
 }
 
 /// The value to store for a setting, or `None` if it is not acceptable.
 fn accept(setting: &Setting, value: &str) -> Option<String> {
     match setting.kind.as_str() {
         "color" => is_color(value).then(|| value.to_owned()),
-        "select" => setting.options.iter().any(|(_, known)| known == value).then(|| value.to_owned()),
+        "select" => setting
+            .options
+            .iter()
+            .any(|(_, known)| known == value)
+            .then(|| value.to_owned()),
         _ => Some(value.chars().take(2000).collect()),
     }
 }
@@ -93,7 +99,11 @@ pub async fn values(theme: &str) -> laravel::Result<BTreeMap<String, String>> {
 pub async fn save(theme: &str, input: &BTreeMap<String, String>) -> laravel::Result<()> {
     let kept = clean(&themes::info(theme).settings, input);
 
-    options::set(&option(theme), &serde_json::to_string(&kept).map_err(std::io::Error::other)?).await
+    options::set(
+        &option(theme),
+        &serde_json::to_string(&kept).map_err(std::io::Error::other)?,
+    )
+    .await
 }
 
 /// The style block for the page head. Untouched settings add nothing, so the
@@ -110,9 +120,17 @@ pub fn style(settings: &[Setting], values: &BTreeMap<String, String>) -> String 
         })
         .collect();
     let extra = values.get(CSS).map(String::as_str).unwrap_or_default();
-    let root = if variables.is_empty() { String::new() } else { format!(":root {{ {variables}}}\n") };
+    let root = if variables.is_empty() {
+        String::new()
+    } else {
+        format!(":root {{ {variables}}}\n")
+    };
 
-    if root.is_empty() && extra.is_empty() { String::new() } else { format!("<style>{root}{extra}</style>") }
+    if root.is_empty() && extra.is_empty() {
+        String::new()
+    } else {
+        format!("<style>{root}{extra}</style>")
+    }
 }
 
 #[cfg(test)]
@@ -122,14 +140,44 @@ mod tests {
     #[test]
     fn only_acceptable_values_are_kept() {
         let settings = [
-            Setting { id: "accent".into(), kind: "color".into(), default: "#000000".into(), var: Some("--accent".into()), ..Setting::default() },
-            Setting { id: "width".into(), kind: "select".into(), options: vec![("Wide".into(), "900px".into())], var: Some("--width".into()), ..Setting::default() },
+            Setting {
+                id: "accent".into(),
+                kind: "color".into(),
+                default: "#000000".into(),
+                var: Some("--accent".into()),
+                ..Setting::default()
+            },
+            Setting {
+                id: "width".into(),
+                kind: "select".into(),
+                options: vec![("Wide".into(), "900px".into())],
+                var: Some("--width".into()),
+                ..Setting::default()
+            },
         ];
-        let input = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<BTreeMap<_, _>>();
+        let input = |pairs: &[(&str, &str)]| {
+            pairs
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect::<BTreeMap<_, _>>()
+        };
 
-        assert!(clean(&settings, &input(&[("accent", "red}x"), ("width", "1px}"), ("other", "1")])).is_empty());
+        assert!(
+            clean(
+                &settings,
+                &input(&[("accent", "red}x"), ("width", "1px}"), ("other", "1")])
+            )
+            .is_empty()
+        );
 
-        let kept = clean(&settings, &input(&[("accent", "#ff0000"), ("width", "900px"), (CSS, "a>b{}</style><script>")]));
+        let kept = clean(
+            &settings,
+            &input(&[
+                ("accent", "#ff0000"),
+                ("width", "900px"),
+                (CSS, "a>b{}</style><script>"),
+            ]),
+        );
         let css = style(&settings, &with_defaults(&settings, &kept));
 
         assert!(css.contains("--accent: #ff0000; --width: 900px;"));

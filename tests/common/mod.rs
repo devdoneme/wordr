@@ -23,12 +23,24 @@ pub async fn install(app: &Application) {
 
 pub async fn login(app: &Application, user: &str) -> TestResponse {
     let response = app.post("/wordr-login").form([("log", user), ("pwd", PASSWORD)]).await;
-    response.assert_redirect_to("/wordr-admin");
+    let location = response.header("location").unwrap_or_default().to_owned();
+    assert!(location.starts_with("/wordr-admin?k="), "not the admin: {location}");
     response
 }
 
+/// The admin address `path` with the URL token that `login` gave, so the admin page answers.
+pub fn at(login: &TestResponse, path: &str) -> String {
+    let location = login.header("location").unwrap_or_default();
+    let token = location.rsplit("k=").next().unwrap_or_default();
+
+    match path.contains('?') {
+        true => format!("{path}&k={token}"),
+        false => format!("{path}?k={token}"),
+    }
+}
+
 pub async fn add_user(app: &Application, admin: &TestResponse, login_name: &str, role: &str) {
-    app.post("/wordr-admin/users")
+    app.post(at(admin, "/wordr-admin/users"))
         .with_cookies_from(admin)
         .form([
             ("login", login_name),
@@ -37,7 +49,7 @@ pub async fn add_user(app: &Application, admin: &TestResponse, login_name: &str,
             ("role", role),
         ])
         .await
-        .assert_redirect_to("/wordr-admin/users");
+        .assert_redirect_to(at(admin, "/wordr-admin/users"));
 }
 
 pub fn base64(text: &str) -> String {

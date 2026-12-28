@@ -75,18 +75,33 @@ pub async fn index(session: Session) -> laravel::Result<Html> {
     let mut entries = Vec::new();
 
     for post_type in ["post", "page"] {
-        for post in posts::list(&Filter { post_type, limit: 100, ..Filter::default() }).await?.0 {
+        for post in posts::list(&Filter {
+            post_type,
+            limit: 100,
+            ..Filter::default()
+        })
+        .await?
+        .0
+        {
             let report = report_on(&post).await?;
-            let problems: Vec<&str> = report.checks.iter().filter(|check| !check.ok).map(|check| check.message.as_str()).collect();
+            let problems: Vec<&str> = report
+                .checks
+                .iter()
+                .filter(|check| !check.ok)
+                .map(|check| check.message.as_str())
+                .collect();
 
-            entries.push((report.score, context! {
-                id => post.id,
-                title => post.title,
-                kind => post.post_type,
-                score => report.score,
-                grade => report.grade,
-                problems => problems,
-            }));
+            entries.push((
+                report.score,
+                context! {
+                    id => post.id,
+                    title => post.title,
+                    kind => post.post_type,
+                    score => report.score,
+                    grade => report.grade,
+                    problems => problems,
+                },
+            ));
         }
     }
 

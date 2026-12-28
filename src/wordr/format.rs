@@ -95,7 +95,9 @@ pub fn autop(content: &str) -> String {
 pub fn player(url: &str) -> Option<String> {
     let rest = url.strip_prefix("https://")?;
     let rest = rest.strip_prefix("www.").unwrap_or(rest);
-    let valid = |id: &str| (1..=20).contains(&id.len()) && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    let valid = |id: &str| {
+        (1..=20).contains(&id.len()) && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    };
     let source = if let Some(query) = rest.strip_prefix("youtube.com/watch?v=") {
         let id = query.split('&').next()?;
         valid(id).then(|| format!("https://www.youtube-nocookie.com/embed/{id}"))?

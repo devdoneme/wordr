@@ -31,7 +31,10 @@ pub async fn zone_name() -> laravel::Result<String> {
 }
 
 pub fn local_in(zone_name: &str) -> String {
-    laravel::now().with_time_zone(zone(zone_name)).strftime(FORMAT).to_string()
+    laravel::now()
+        .with_time_zone(zone(zone_name))
+        .strftime(FORMAT)
+        .to_string()
 }
 
 pub async fn local_now() -> laravel::Result<String> {
@@ -41,7 +44,10 @@ pub async fn local_now() -> laravel::Result<String> {
 /// Converts a `Y-m-d H:i:s` or `Y-m-dTH:i` local time to UTC, returning both.
 pub fn from_local(value: &str, zone_name: &str) -> Option<(String, String)> {
     let local: laravel::time::civil::DateTime = value.trim().replace(' ', "T").parse().ok()?;
-    let utc = zone(zone_name).to_zoned_datetime(local).ok()?.with_time_zone(TimeZone::UTC);
+    let utc = zone(zone_name)
+        .to_zoned_datetime(local)
+        .ok()?
+        .with_time_zone(TimeZone::UTC);
 
     Some((local.strftime(FORMAT).to_string(), utc.strftime(FORMAT).to_string()))
 }
@@ -49,7 +55,10 @@ pub fn from_local(value: &str, zone_name: &str) -> Option<(String, String)> {
 /// Converts a UTC `Y-m-d H:i:s` time to the site's time zone.
 pub fn to_local(utc: &str, zone_name: &str) -> Option<String> {
     let time: laravel::time::civil::DateTime = utc.trim().replace(' ', "T").parse().ok()?;
-    let time = TimeZone::UTC.to_zoned_datetime(time).ok()?.with_time_zone(zone(zone_name));
+    let time = TimeZone::UTC
+        .to_zoned_datetime(time)
+        .ok()?
+        .with_time_zone(zone(zone_name));
 
     Some(time.strftime(FORMAT).to_string())
 }

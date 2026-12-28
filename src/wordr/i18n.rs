@@ -9,14 +9,19 @@ use super::options;
 
 pub const LANGUAGES: [(&str, &str); 2] = [("en_US", "English"), ("vi", "Tiếng Việt")];
 
-static VI: LazyLock<HashMap<String, String>> =
-    LazyLock::new(|| serde_json::from_str(include_str!("../../resources/lang/vi.json")).expect("resources/lang/vi.json"));
+static VI: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../resources/lang/vi.json")).expect("resources/lang/vi.json")
+});
 
 /// The site's language, `en_US` when unset or unknown.
 pub async fn current() -> laravel::Result<&'static str> {
     let chosen = options::get_or("WORDRLANG", "en_US").await?;
 
-    Ok(LANGUAGES.iter().map(|(code, _)| *code).find(|code| *code == chosen).unwrap_or("en_US"))
+    Ok(LANGUAGES
+        .iter()
+        .map(|(code, _)| *code)
+        .find(|code| *code == chosen)
+        .unwrap_or("en_US"))
 }
 
 /// For `<html lang>`.
@@ -50,7 +55,11 @@ fn map(source: &str, f: &mut dyn FnMut(&str) -> String) -> String {
     while !rest.is_empty() {
         let taken = if let Some(end) = jinja(rest) {
             let block = &rest[..end];
-            out.push_str(&if block.starts_with("{{") { quoted(block, f) } else { block.to_owned() });
+            out.push_str(&if block.starts_with("{{") {
+                quoted(block, f)
+            } else {
+                block.to_owned()
+            });
             end
         } else if let Some(end) = raw_element(rest) {
             out.push_str(&rest[..end]);
@@ -110,7 +119,8 @@ fn raw_element(rest: &str) -> Option<usize> {
 }
 
 fn starts_tag(rest: &str) -> bool {
-    rest.strip_prefix('<').is_some_and(|after| after.starts_with(|c: char| c.is_ascii_alphabetic() || c == '/' || c == '!'))
+    rest.strip_prefix('<')
+        .is_some_and(|after| after.starts_with(|c: char| c.is_ascii_alphabetic() || c == '/' || c == '!'))
 }
 
 fn tag_end(tag: &str) -> usize {
@@ -153,7 +163,12 @@ fn attributes(tag: &str, f: &mut dyn FnMut(&str) -> String) -> String {
 
 /// Translates `"…"` strings inside an output block.
 fn quoted(block: &str, f: &mut dyn FnMut(&str) -> String) -> String {
-    block.split('"').enumerate().map(|(i, part)| if i % 2 == 1 { f(part) } else { part.to_owned() }).collect::<Vec<_>>().join("\"")
+    block
+        .split('"')
+        .enumerate()
+        .map(|(i, part)| if i % 2 == 1 { f(part) } else { part.to_owned() })
+        .collect::<Vec<_>>()
+        .join("\"")
 }
 
 #[cfg(test)]

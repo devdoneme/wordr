@@ -32,7 +32,9 @@ pub async fn store(session: Session, request: Request) -> laravel::Result<Redire
 
     let input = request.parse::<TermForm>()?;
     let registry = registry().await?;
-    let taxonomy = registry.taxonomy(input.taxonomy.as_deref().unwrap_or("category")).or_abort(404)?;
+    let taxonomy = registry
+        .taxonomy(input.taxonomy.as_deref().unwrap_or("category"))
+        .or_abort(404)?;
     let name = input.name.unwrap_or_default();
 
     if format::slugify(&name).is_empty() || name.len() > 200 {

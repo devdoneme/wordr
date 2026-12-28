@@ -10,8 +10,11 @@ use crate::wordr::users::{self, User};
 use crate::wordr::{format, media, meta, options, php, terms, time};
 
 /// Types WordPress registers itself that are stored as posts.
-pub const INTERNAL: [(&str, &str, &str); 3] =
-    [("blocks", "wordr_block", "Patterns"), ("navigation", "wordr_navigation", "Navigation Menus"), ("font-families", "wordr_font_family", "Font Families")];
+pub const INTERNAL: [(&str, &str, &str); 3] = [
+    ("blocks", "wordr_block", "Patterns"),
+    ("navigation", "wordr_navigation", "Navigation Menus"),
+    ("font-families", "wordr_font_family", "Font Families"),
+];
 
 /// The post type behind a collection name, if it is one.
 pub fn kind(api: &Api, collection: &str) -> Option<PostType> {
@@ -37,17 +40,25 @@ pub fn base_of(post_type: &str) -> &str {
     match post_type {
         "post" => "posts",
         "page" => "pages",
-        other => INTERNAL.iter().find(|(_, name, _)| *name == other).map_or(other, |(base, _, _)| base),
+        other => INTERNAL
+            .iter()
+            .find(|(_, name, _)| *name == other)
+            .map_or(other, |(base, _, _)| base),
     }
 }
 
 /// Whether `user` may change `post`. Contributors lose access once it is live.
 pub fn may_edit(user: &User, post: &Post) -> bool {
-    let shared = !matches!(post.post_type.as_str(), "page" | "wordr_navigation" | "wordr_font_family");
+    let shared = !matches!(
+        post.post_type.as_str(),
+        "page" | "wordr_navigation" | "wordr_font_family"
+    );
 
     match post.post_type.as_str() {
         "wordr_navigation" | "wordr_font_family" => user.can("manage_options"),
-        _ if shared && post.author_id == user.id => user.can("publish_posts") || (user.can("edit_posts") && !post.is_public()),
+        _ if shared && post.author_id == user.id => {
+            user.can("publish_posts") || (user.can("edit_posts") && !post.is_public())
+        }
         _ => user.can("edit_others_posts"),
     }
 }
@@ -72,7 +83,11 @@ async fn sticky() -> laravel::Result<Vec<i64>> {
     Ok(options::get("sticky_posts")
         .await?
         .and_then(|value| php::unserialize(&value))
-        .and_then(|value| value.as_object().map(|map| map.values().filter_map(Value::as_i64).collect()))
+        .and_then(|value| {
+            value
+                .as_object()
+                .map(|map| map.values().filter_map(Value::as_i64).collect())
+        })
         .unwrap_or_default())
 }
 
@@ -98,7 +113,8 @@ pub async fn resource(api: &Api, post: &Post) -> laravel::Result<Value> {
     let editing = api.editing() && api.user.as_ref().is_some_and(|user| may_edit(user, post));
     let protected = !post.password.is_empty();
     let shown = !protected || editing;
-    let mut content = json!({ "rendered": if shown { format::autop(&post.content) } else { String::new() }, "protected": protected });
+    let mut content =
+        json!({ "rendered": if shown { format::autop(&post.content) } else { String::new() }, "protected": protected });
     let blocks = i64::from(post.content.contains("<!-- wordr:"));
     let excerpt = match post.excerpt.as_str() {
         _ if !shown => String::new(),
@@ -107,12 +123,25 @@ pub async fn resource(api: &Api, post: &Post) -> laravel::Result<Value> {
     };
     let base = base_of(kind);
     let found = terms::for_post(post.id).await?;
-    let ids = |taxonomy: &str| found.iter().filter(|t| t.taxonomy == taxonomy).map(|t| t.id).collect::<Vec<_>>();
-    let template = meta::get(post.id, "_wordr_page_template").await?.filter(|t| t != "default").unwrap_or_default();
-    let thumbnail = meta::get(post.id, "_thumbnail_id").await?.and_then(|id| id.parse::<i64>().ok()).unwrap_or(0);
+    let ids = |taxonomy: &str| {
+        found
+            .iter()
+            .filter(|t| t.taxonomy == taxonomy)
+            .map(|t| t.id)
+            .collect::<Vec<_>>()
+    };
+    let template = meta::get(post.id, "_wordr_page_template")
+        .await?
+        .filter(|t| t != "default")
+        .unwrap_or_default();
+    let thumbnail = meta::get(post.id, "_thumbnail_id")
+        .await?
+        .and_then(|id| id.parse::<i64>().ok())
+        .unwrap_or(0);
     let link = api.url(&posts::path(post).await?);
     let mut links = api.links(base, post.id);
-    links["author"] = json!([{ "embeddable": true, "href": api.url(&format!("/wordr-json/wordr/v2/users/{}", post.author_id)) }]);
+    links["author"] =
+        json!([{ "embeddable": true, "href": api.url(&format!("/wordr-json/wordr/v2/users/{}", post.author_id)) }]);
 
     let mut value = json!({
         "id": post.id,
@@ -144,12 +173,26 @@ pub async fn resource(api: &Api, post: &Post) -> laravel::Result<Value> {
         value["excerpt"]["raw"] = post.excerpt.clone().into();
         value["password"] = post.password.clone().into();
         value["generated_slug"] = format::slugify(&post.title).into();
-        value["permalink_template"] = api.url(if kind == "post" || kind == "page" { "/%postname%" } else { "/%type%/%postname%" }).into();
+        value["permalink_template"] = api
+            .url(if kind == "post" || kind == "page" {
+                "/%postname%"
+            } else {
+                "/%type%/%postname%"
+            })
+            .into();
     }
     value["content"] = content;
 
-    let mut classes = vec![format!("post-{}", post.id), kind.to_owned(), format!("type-{kind}"), format!("status-{}", post.status)];
-    let format = found.iter().find(|t| t.taxonomy == "post_format").map(|t| t.slug.trim_start_matches("post-format-").to_owned());
+    let mut classes = vec![
+        format!("post-{}", post.id),
+        kind.to_owned(),
+        format!("type-{kind}"),
+        format!("status-{}", post.status),
+    ];
+    let format = found
+        .iter()
+        .find(|t| t.taxonomy == "post_format")
+        .map(|t| t.slug.trim_start_matches("post-format-").to_owned());
     let format = format.unwrap_or_else(|| "standard".to_owned());
 
     if kind == "post" {
@@ -187,7 +230,10 @@ pub async fn resource(api: &Api, post: &Post) -> laravel::Result<Value> {
         value["title"] = json!({ "raw": post.title });
         value["content"] = json!({ "raw": post.content, "protected": protected });
         value["wordr_pattern_category"] = ids("wordr_pattern_category").into();
-        value["wordr_pattern_sync_status"] = meta::get(post.id, "wordr_pattern_sync_status").await?.unwrap_or_default().into();
+        value["wordr_pattern_sync_status"] = meta::get(post.id, "wordr_pattern_sync_status")
+            .await?
+            .unwrap_or_default()
+            .into();
     }
     if kind == "wordr_font_family" {
         let settings: Value = serde_json::from_str(&post.content).unwrap_or_default();
@@ -207,12 +253,18 @@ pub async fn embed(api: &Api, item: &mut Value) -> laravel::Result<()> {
     if let Some(author) = item["author"].as_i64()
         && let Some(user) = users::find(author).await?
     {
-        embedded.insert("author".into(), json!([{ "id": user.id, "name": user.display_name, "slug": user.nicename }]));
+        embedded.insert(
+            "author".into(),
+            json!([{ "id": user.id, "name": user.display_name, "slug": user.nicename }]),
+        );
     }
     if let Some(image) = item["featured_media"].as_i64().filter(|image| *image > 0)
         && let Some(file) = media::find(image).await?
     {
-        embedded.insert("wordr:featuredmedia".into(), json!([{ "id": file.id, "source_url": api.url(&file.url), "alt_text": file.alt }]));
+        embedded.insert(
+            "wordr:featuredmedia".into(),
+            json!([{ "id": file.id, "source_url": api.url(&file.url), "alt_text": file.alt }]),
+        );
     }
 
     let found = terms::for_post(id).await?;
@@ -231,13 +283,37 @@ pub async fn embed(api: &Api, item: &mut Value) -> laravel::Result<()> {
 }
 
 pub(super) fn query(api: &Api, kind: &PostType) -> Result<Query, Fail> {
-    let mut orderings = vec!["author", "date", "id", "include", "modified", "parent", "relevance", "slug", "include_slugs", "title"];
+    let mut orderings = vec![
+        "author",
+        "date",
+        "id",
+        "include",
+        "modified",
+        "parent",
+        "relevance",
+        "slug",
+        "include_slugs",
+        "title",
+    ];
 
     if matches!(kind.name.as_str(), "page" | "nav_menu_item") {
         orderings.push("menu_order");
     }
     api.one_of("orderby", &orderings)?;
-    api.one_of("status", &["publish", "future", "draft", "pending", "private", "trash", "auto-draft", "inherit", "any"])?;
+    api.one_of(
+        "status",
+        &[
+            "publish",
+            "future",
+            "draft",
+            "pending",
+            "private",
+            "trash",
+            "auto-draft",
+            "inherit",
+            "any",
+        ],
+    )?;
 
     let editor = api.can("edit_posts");
     let mut statuses = api.list("status").unwrap_or_default();
@@ -247,7 +323,9 @@ pub(super) fn query(api: &Api, kind: &PostType) -> Result<Query, Fail> {
             return Err(invalid("Status is forbidden."));
         }
         if statuses.iter().any(|status| status == "any") {
-            statuses = ["publish", "future", "draft", "pending", "private"].map(str::to_owned).to_vec();
+            statuses = ["publish", "future", "draft", "pending", "private"]
+                .map(str::to_owned)
+                .to_vec();
         }
     }
 
@@ -260,7 +338,12 @@ pub(super) fn query(api: &Api, kind: &PostType) -> Result<Query, Fail> {
 
     let date = |name: &str| api.text(name).map(|value| value.replace('T', " "));
     // Filters only apply to the taxonomies this type carries.
-    let mut taxonomies: Vec<&str> = api.registry.taxonomies_for(&kind.name).iter().map(|t| t.name.as_str()).collect();
+    let mut taxonomies: Vec<&str> = api
+        .registry
+        .taxonomies_for(&kind.name)
+        .iter()
+        .map(|t| t.name.as_str())
+        .collect();
 
     if kind.name == "wordr_block" {
         taxonomies.push("wordr_pattern_category");
@@ -312,7 +395,11 @@ pub(super) fn query(api: &Api, kind: &PostType) -> Result<Query, Fail> {
 /// Asking for a page after the last one is an error.
 pub(super) fn in_range(api: &Api, found: usize) -> Result<(), Fail> {
     if api.page() > 1 && found == 0 {
-        return Err(Fail(400, "rest_post_invalid_page_number", "The page number requested is larger than the number of pages available."));
+        return Err(Fail(
+            400,
+            "rest_post_invalid_page_number",
+            "The page number requested is larger than the number of pages available.",
+        ));
     }
 
     Ok(())
@@ -372,7 +459,12 @@ async fn save(api: &Api, kind: &PostType, existing: Option<Post>) -> Answer {
 
     let creating = existing.is_none();
     let old = existing.unwrap_or(Post {
-        status: if kind.name.starts_with("wordr_") { "publish" } else { "draft" }.to_owned(),
+        status: if kind.name.starts_with("wordr_") {
+            "publish"
+        } else {
+            "draft"
+        }
+        .to_owned(),
         comment_status: if kind.name == "page" { "closed" } else { "open" }.to_owned(),
         author_id: user.id,
         ..Post::default()
@@ -382,7 +474,8 @@ async fn save(api: &Api, kind: &PostType, existing: Option<Post>) -> Answer {
     if !["publish", "future", "draft", "pending", "private"].contains(&status.as_str()) {
         return Ok(Err(invalid("Invalid status.")));
     }
-    if matches!(status.as_str(), "publish" | "private" | "future") && status != old.status && !user.can("publish_posts") {
+    if matches!(status.as_str(), "publish" | "private" | "future") && status != old.status && !user.can("publish_posts")
+    {
         return Ok(Err(forbidden()));
     }
 
@@ -402,7 +495,12 @@ async fn save(api: &Api, kind: &PostType, existing: Option<Post>) -> Answer {
     if let Some((_, gmt)) = &date
         && matches!(status.as_str(), "publish" | "future")
     {
-        status = if *gmt > crate::wordr::now() { "future" } else { "publish" }.to_owned();
+        status = if *gmt > crate::wordr::now() {
+            "future"
+        } else {
+            "publish"
+        }
+        .to_owned();
     }
 
     let author = match api.number("author") {
@@ -480,7 +578,12 @@ async fn write_extras(api: &Api, user: &User, kind: &PostType, id: i64) -> larav
     }
     if api.params.contains_key("parent") || api.params.contains_key("menu_order") {
         let old = posts::details(id).await?;
-        posts::set_order(id, api.number("parent").unwrap_or(old.parent), api.number("menu_order").unwrap_or(old.menu_order)).await?;
+        posts::set_order(
+            id,
+            api.number("parent").unwrap_or(old.parent),
+            api.number("menu_order").unwrap_or(old.menu_order),
+        )
+        .await?;
     }
     if let Some(ping @ ("open" | "closed")) = api.text("ping_status").as_deref() {
         posts::set_ping_status(id, ping).await?;
@@ -489,7 +592,10 @@ async fn write_extras(api: &Api, user: &User, kind: &PostType, id: i64) -> larav
         meta::set(id, "_wordr_page_template", &template).await?;
     }
     if kind.name == "wordr_block"
-        && let Some(status) = api.params.get("meta").and_then(|meta| meta["wordr_pattern_sync_status"].as_str())
+        && let Some(status) = api
+            .params
+            .get("meta")
+            .and_then(|meta| meta["wordr_pattern_sync_status"].as_str())
     {
         meta::set(id, "wordr_pattern_sync_status", status).await?;
     }
@@ -515,7 +621,12 @@ async fn write_extras(api: &Api, user: &User, kind: &PostType, id: i64) -> larav
         terms::sync(id, &["post_format"], &ids).await?;
     }
 
-    let mut taxonomies: Vec<String> = api.registry.taxonomies_for(&kind.name).iter().map(|t| t.name.clone()).collect();
+    let mut taxonomies: Vec<String> = api
+        .registry
+        .taxonomies_for(&kind.name)
+        .iter()
+        .map(|t| t.name.clone())
+        .collect();
 
     if kind.name == "wordr_block" {
         taxonomies.push("wordr_pattern_category".to_owned());
@@ -530,7 +641,12 @@ async fn write_extras(api: &Api, user: &User, kind: &PostType, id: i64) -> larav
         let Some(wanted) = api.ids(field) else {
             continue;
         };
-        let ids: Vec<i64> = terms::all(&taxonomy).await?.iter().filter(|t| wanted.contains(&t.id)).map(|t| t.taxonomy_id).collect();
+        let ids: Vec<i64> = terms::all(&taxonomy)
+            .await?
+            .iter()
+            .filter(|t| wanted.contains(&t.id))
+            .map(|t| t.taxonomy_id)
+            .collect();
         terms::sync(id, &[&taxonomy], &ids).await?;
     }
 
@@ -554,7 +670,11 @@ async fn destroy(api: &Api, post: Post) -> Answer {
         posts::delete_forever(post.id).await?;
         json!({ "deleted": true, "previous": previous })
     } else if post.status == "trash" {
-        return Ok(Err(Fail(410, "rest_already_trashed", "The post has already been deleted.")));
+        return Ok(Err(Fail(
+            410,
+            "rest_already_trashed",
+            "The post has already been deleted.",
+        )));
     } else {
         posts::set_status(post.id, "trash").await?;
         let mut value = previous;
@@ -595,7 +715,6 @@ async fn revision_resource(api: &Api, revision: &Post, parent: &Post) -> laravel
     Ok(value)
 }
 
-
 /// `revisions` and `autosaves` of one post.
 async fn history(api: &Api, parent: Post, autosaves: bool, id: Option<i64>) -> Answer {
     let user = match api.me() {
@@ -614,7 +733,15 @@ async fn history(api: &Api, parent: Post, autosaves: bool, id: Option<i64>) -> A
             parent.id,
             user.id,
             &api.text("title").unwrap_or(parent.title.clone()),
-            &api.text("content").map(|c| if user.can("unfiltered_html") { c } else { format::kses(&c) }).unwrap_or(parent.content.clone()),
+            &api.text("content")
+                .map(|c| {
+                    if user.can("unfiltered_html") {
+                        c
+                    } else {
+                        format::kses(&c)
+                    }
+                })
+                .unwrap_or(parent.content.clone()),
             &api.text("excerpt").unwrap_or(parent.excerpt.clone()),
         )
         .await?;
@@ -624,7 +751,11 @@ async fn history(api: &Api, parent: Post, autosaves: bool, id: Option<i64>) -> A
         return Ok(Ok(Out::One(revision_resource(api, &saved, &parent).await?)));
     }
 
-    let found: Vec<Post> = posts::revisions(parent.id).await?.into_iter().filter(|r| !autosaves || r.slug == slug).collect();
+    let found: Vec<Post> = posts::revisions(parent.id)
+        .await?
+        .into_iter()
+        .filter(|r| !autosaves || r.slug == slug)
+        .collect();
 
     Ok(match id {
         None => {
@@ -671,7 +802,11 @@ pub async fn route(api: &Api, path: &[&str]) -> Answer {
             let unlocked = post.password.is_empty() || api.text("password") == Some(post.password.clone());
 
             if !visible(api, &post) {
-                return Ok(Err(if api.user.is_none() { Fail(401, "rest_forbidden", "Sorry, you are not allowed to do that.") } else { forbidden() }));
+                return Ok(Err(if api.user.is_none() {
+                    Fail(401, "rest_forbidden", "Sorry, you are not allowed to do that.")
+                } else {
+                    forbidden()
+                }));
             }
 
             let mut value = resource(api, &post).await?;
@@ -685,10 +820,14 @@ pub async fn route(api: &Api, path: &[&str]) -> Answer {
         [] if api.deleting() => destroy(api, post).await,
         [] => save(api, &kind, Some(post)).await,
         ["font-faces"] if kind.name == "wordr_font_family" => super::extras::font_faces(api, post.id, None).await,
-        ["font-faces", id] if kind.name == "wordr_font_family" => super::extras::font_faces(api, post.id, Some(id)).await,
+        ["font-faces", id] if kind.name == "wordr_font_family" => {
+            super::extras::font_faces(api, post.id, Some(id)).await
+        }
         ["revisions"] => history(api, post, false, None).await,
         ["autosaves"] => history(api, post, true, None).await,
-        [which @ ("revisions" | "autosaves"), id] => history(api, post, *which == "autosaves", Some(id.parse().unwrap_or(0))).await,
+        [which @ ("revisions" | "autosaves"), id] => {
+            history(api, post, *which == "autosaves", Some(id.parse().unwrap_or(0))).await
+        }
         _ => Ok(Err(no_route())),
     }
 }

@@ -16,15 +16,20 @@ use serde_json::{Map, Value, json};
 
 use crate::plugins::Extensions;
 use crate::themes::Theme;
+use crate::wordr::options;
+use crate::wordr::packages::Kind;
 use crate::wordr::types::Registry;
 use crate::wordr::users::{self, User};
-use crate::wordr::options;
 
 /// A WordPress error: status, code and message.
 pub struct Fail(pub u16, pub &'static str, pub &'static str);
 
 pub fn no_route() -> Fail {
-    Fail(404, "rest_no_route", "No route was found matching the URL and request method.")
+    Fail(
+        404,
+        "rest_no_route",
+        "No route was found matching the URL and request method.",
+    )
 }
 
 pub fn not_found() -> Fail {
@@ -49,6 +54,10 @@ pub type Answer = laravel::Result<Result<Out, Fail>>;
 pub struct Api {
     pub method: String,
     pub user: Option<User>,
+    /// The uuid of the application password that signed a Basic request, when it is one of the user's.
+    pub signed_by: Option<String>,
+    /// What the key that signed the request may do: `read`, `edit` or `full`.
+    pub scope: String,
     pub params: Map<String, Value>,
     pub home: String,
     pub extensions: Extensions,
@@ -63,6 +72,8 @@ impl Api {
         Ok(Self {
             method: method.to_owned(),
             user,
+            signed_by: None,
+            scope: "full".to_owned(),
             params,
             home: options::get_or("home", "").await?,
             extensions,
@@ -94,7 +105,8 @@ impl Api {
     }
 
     pub fn flag(&self, name: &str) -> bool {
-        self.text(name).is_some_and(|value| matches!(value.as_str(), "" | "1" | "true"))
+        self.text(name)
+            .is_some_and(|value| matches!(value.as_str(), "" | "1" | "true"))
     }
 
     /// A list given as `name[]=1&name[]=2`, `name=1,2` or a JSON array.
@@ -137,18 +149,25 @@ impl Api {
     }
 
     pub fn offset(&self) -> i64 {
-        self.number("offset").map_or_else(|| (self.page() - 1) * self.per_page(), |offset| offset.max(0))
+        self.number("offset")
+            .map_or_else(|| (self.page() - 1) * self.per_page(), |offset| offset.max(0))
     }
 
     /// The signed-in account, or the error WordPress gives without one.
     pub fn me(&self) -> Result<&User, Fail> {
-        self.user.as_ref().ok_or(Fail(401, "rest_not_logged_in", "You are not currently logged in."))
+        self.user
+            .as_ref()
+            .ok_or(Fail(401, "rest_not_logged_in", "You are not currently logged in."))
     }
 
     pub fn require(&self, capability: &str) -> Result<&User, Fail> {
         let user = self.me()?;
 
-        if user.can(capability) { Ok(user) } else { Err(forbidden()) }
+        if user.can(capability) {
+            Ok(user)
+        } else {
+            Err(forbidden())
+        }
     }
 
     pub fn can(&self, capability: &str) -> bool {
@@ -161,7 +180,11 @@ impl Api {
     }
 
     pub fn url(&self, path: &str) -> String {
-        if path.starts_with('/') && !path.starts_with("//") { format!("{}{path}", self.home) } else { path.to_owned() }
+        if path.starts_with('/') && !path.starts_with("//") {
+            format!("{}{path}", self.home)
+        } else {
+            path.to_owned()
+        }
     }
 
     pub fn links(&self, collection: &str, id: impl std::fmt::Display) -> Value {
@@ -185,10 +208,17 @@ pub fn refine(api: &Api, mut items: Vec<Value>, searched: &[&str]) -> Vec<Value>
     let id = |item: &Value| item["id"].as_i64().unwrap_or(0);
 
     items.retain(|item| {
-        (search.is_empty() || searched.iter().any(|key| item[*key].as_str().is_some_and(|v| v.to_lowercase().contains(&search))))
+        (search.is_empty()
+            || searched
+                .iter()
+                .any(|key| item[*key].as_str().is_some_and(|v| v.to_lowercase().contains(&search))))
             && include.as_ref().is_none_or(|wanted| wanted.contains(&id(item)))
             && !exclude.contains(&id(item))
-            && slugs.as_ref().is_none_or(|wanted| item["slug"].as_str().is_some_and(|slug| wanted.iter().any(|w| w == slug)))
+            && slugs.as_ref().is_none_or(|wanted| {
+                item["slug"]
+                    .as_str()
+                    .is_some_and(|slug| wanted.iter().any(|w| w == slug))
+            })
     });
 
     if let Some(order) = api.text("orderby") {
@@ -241,7 +271,11 @@ async fn finish(api: &Api, answer: Result<Out, Fail>) -> laravel::Result<Respons
                 Out::Page(items, total) => (items, total),
                 Out::All(items) => {
                     let total = items.len() as i64;
-                    let cut = items.into_iter().skip(api.offset() as usize).take(api.per_page() as usize).collect();
+                    let cut = items
+                        .into_iter()
+                        .skip(api.offset() as usize)
+                        .take(api.per_page() as usize)
+                        .collect();
                     (cut, total)
                 }
                 _ => unreachable!("matched above"),
@@ -314,7 +348,9 @@ fn form(text: &str, params: &mut Map<String, Value>) {
 
         match name.split_once('[') {
             Some((base, _)) => {
-                let entry = params.entry(base.to_owned()).or_insert_with(|| Value::Array(Vec::new()));
+                let entry = params
+                    .entry(base.to_owned())
+                    .or_insert_with(|| Value::Array(Vec::new()));
                 if let Value::Array(items) = entry {
                     items.push(value.into());
                 }
@@ -327,21 +363,39 @@ fn form(text: &str, params: &mut Map<String, Value>) {
 }
 
 /// The account of an HTTP Basic `Authorization` header with an application password.
-pub async fn basic_user(header: Option<&str>) -> laravel::Result<Option<User>> {
-    let credentials = header
+/// The login and password of a Basic `Authorization` header.
+fn credentials(header: Option<&str>) -> Option<(String, String)> {
+    let decoded = header
         .and_then(|value| value.strip_prefix("Basic "))
         .and_then(|value| base64::engine::general_purpose::STANDARD.decode(value).ok())
-        .and_then(|bytes| String::from_utf8(bytes).ok());
-    let Some((login, password)) = credentials.as_deref().and_then(|value| value.split_once(':')) else {
-        return Ok(None);
-    };
-    let Some(user) = users::find_by_login(login).await? else {
-        return Ok(None);
-    };
+        .and_then(|bytes| String::from_utf8(bytes).ok())?;
+    let (login, password) = decoded.split_once(':')?;
+
     // WordPress shows application passwords in groups of four...
-    let password = password.replace(' ', "");
+    Some((login.to_owned(), password.replace(' ', "")))
+}
+
+pub async fn basic_user(header: Option<&str>) -> laravel::Result<Option<User>> {
+    let Some((login, password)) = credentials(header) else {
+        return Ok(None);
+    };
+    let Some(user) = users::find_by_login(&login).await? else {
+        return Ok(None);
+    };
 
     Ok((user.is_member() && users::check_app_password(user.id, &password).await?).then_some(user))
+}
+
+/// The application password in a Basic header, when it is one of the named user's passwords.
+async fn signing_key(header: Option<&str>) -> laravel::Result<Option<users::AppPassword>> {
+    let Some((login, password)) = credentials(header) else {
+        return Ok(None);
+    };
+    let Some(user) = users::find_by_login(&login).await? else {
+        return Ok(None);
+    };
+
+    users::app_password_entry(user.id, &password).await
 }
 
 async fn route(api: &Api, path: &[&str]) -> Answer {
@@ -349,10 +403,21 @@ async fn route(api: &Api, path: &[&str]) -> Answer {
         [] | ["wordr", "v2"] => Ok(Ok(Out::One(system::index(api).await?))),
         ["oembed", "1.0", "embed"] => system::oembed(api).await,
         ["wordr", "v2", rest @ ..] => match rest {
-            ["users" | "comments" | "media" | "categories" | "tags" | "menus" | "wordr_pattern_category" | "menu-items" | "menu-locations", ..] => {
-                objects::route(api, rest).await
-            }
-            [taxonomy, ..] if api.registry.taxonomy(taxonomy).is_some() && !matches!(*taxonomy, "category" | "post_tag") => {
+            [
+                "users"
+                | "comments"
+                | "media"
+                | "categories"
+                | "tags"
+                | "menus"
+                | "wordr_pattern_category"
+                | "menu-items"
+                | "menu-locations",
+                ..,
+            ] => objects::route(api, rest).await,
+            [taxonomy, ..]
+                if api.registry.taxonomy(taxonomy).is_some() && !matches!(*taxonomy, "category" | "post_tag") =>
+            {
                 objects::route(api, rest).await
             }
             [first, ..] if posts::kind(api, first).is_some() => posts::route(api, rest).await,
@@ -364,7 +429,12 @@ async fn route(api: &Api, path: &[&str]) -> Answer {
 
 /// Every `/wordr-json` request except multipart uploads.
 pub async fn handle(method: Method, request: Request) -> laravel::Result<Response> {
-    let path = request.uri().path().trim_start_matches("/wordr-json").trim_matches('/').to_owned();
+    let path = request
+        .uri()
+        .path()
+        .trim_start_matches("/wordr-json")
+        .trim_matches('/')
+        .to_owned();
     let mut params = Map::new();
     form(request.uri().query().unwrap_or_default(), &mut params);
 
@@ -379,6 +449,9 @@ pub async fn handle(method: Method, request: Request) -> laravel::Result<Respons
     }
 
     let user = basic_user(request.header("authorization")).await?;
+    let key = signing_key(request.header("authorization")).await?;
+    let signed_by = key.as_ref().map(|key| key.uuid.clone());
+    let scope = key.as_ref().map_or_else(|| "full".to_owned(), |key| key.scope.clone());
     // Clients behind strict proxies send the real method in a header.
     let method = request
         .header("x-http-method-override")
@@ -387,15 +460,56 @@ pub async fn handle(method: Method, request: Request) -> laravel::Result<Respons
 
     let segments: Vec<&str> = path.split('/').filter(|segment| !segment.is_empty()).collect();
 
+    let mut api = Api::new(&method, user, params).await?;
+    api.signed_by = signed_by;
+    api.scope = scope;
+
+    // A key with a narrower scope than `full` reaches only what its scope allows.
+    if !scope_allows(&api.scope, &method, &segments) {
+        return finish(&api, Err(scope_refused())).await;
+    }
+
     // Routes that plugins register take their raw input.
     if !matches!(segments.first(), None | Some(&"wordr" | &"oembed")) {
         return plugin(&method, &path, request).await;
     }
 
-    let api = Api::new(&method, user, params).await?;
     let answer = route(&api, &segments).await?;
 
     finish(&api, answer).await
+}
+
+/// What a key of each scope may reach. `full` is the owner's own access. `read` only reads. `edit` also writes
+/// the content: posts, pages, media, comments and categories or tags. Users other than the key's own account,
+/// and plugin routes, need `full`.
+pub fn scope_allows(scope: &str, method: &str, segments: &[&str]) -> bool {
+    if scope == "full" {
+        return true;
+    }
+    if segments.first() != Some(&"wordr") {
+        return false;
+    }
+    // A narrower key may read its own account, but not the other users or the connectors.
+    if segments.get(2) == Some(&"users") {
+        return segments.len() == 4 && segments.get(3) == Some(&"me") && matches!(method, "GET" | "HEAD" | "OPTIONS");
+    }
+    if matches!(method, "GET" | "HEAD" | "OPTIONS") {
+        return true;
+    }
+
+    scope == "edit"
+        && matches!(
+            segments.get(2),
+            Some(&("posts" | "pages" | "media" | "comments" | "categories" | "tags"))
+        )
+}
+
+fn scope_refused() -> Fail {
+    Fail(
+        403,
+        "rest_forbidden_scope",
+        "This key's permission does not allow that. Change its scope in WordR's Connectors page.",
+    )
 }
 
 /// Routes that plugins register with `register_rest_route`.
@@ -406,7 +520,11 @@ async fn plugin(method: &str, path: &str, request: Request) -> laravel::Result<R
     input.insert("path".into(), path.to_owned().into());
     input.insert(
         "body".into(),
-        request.json::<Value>().ok().and_then(|v| rhai::serde::to_dynamic(v).ok()).unwrap_or_default(),
+        request
+            .json::<Value>()
+            .ok()
+            .and_then(|v| rhai::serde::to_dynamic(v).ok())
+            .unwrap_or_default(),
     );
 
     let Some(output) = extensions.rest_route(method, path, input) else {
@@ -424,6 +542,51 @@ async fn plugin(method: &str, path: &str, request: Request) -> laravel::Result<R
 #[validate(anyone)]
 pub struct MediaUpload {
     file: Option<UploadedFile>,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct PackageUpload {
+    file: Option<UploadedFile>,
+}
+
+/// `POST wordr/v2/themes`, as a multipart form holding a theme zip.
+pub async fn upload_theme(headers: HeaderMap, Valid(upload): Valid<PackageUpload>) -> laravel::Result<Response> {
+    package_upload(headers, Kind::Theme, upload.file).await
+}
+
+/// `POST wordr/v2/plugins`, as a multipart form holding a plugin zip.
+pub async fn upload_plugin(headers: HeaderMap, Valid(upload): Valid<PackageUpload>) -> laravel::Result<Response> {
+    package_upload(headers, Kind::Plugin, upload.file).await
+}
+
+async fn package_upload(headers: HeaderMap, kind: Kind, file: Option<UploadedFile>) -> laravel::Result<Response> {
+    let user = basic_user(headers.get("authorization").and_then(|value| value.to_str().ok())).await?;
+    let api = Api::new("POST", user, Map::new()).await?;
+    let answer = system::install_package(&api, kind, file).await?;
+
+    finish(&api, answer).await
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct FontUpload {
+    file: Option<UploadedFile>,
+    font_face_settings: Option<String>,
+}
+
+/// `POST wordr/v2/font-families/{family}/font-faces/upload`, as a multipart form.
+pub async fn upload_font_face(
+    headers: HeaderMap,
+    Params(family): Params<String>,
+    Valid(upload): Valid<FontUpload>,
+) -> laravel::Result<Response> {
+    let user = basic_user(headers.get("authorization").and_then(|value| value.to_str().ok())).await?;
+    let api = Api::new("POST", user, Map::new()).await?;
+    let family = family.parse::<i64>().unwrap_or(0);
+    let answer = extras::upload_font_face(&api, family, upload.file, upload.font_face_settings).await?;
+
+    finish(&api, answer).await
 }
 
 /// `POST wordr/v2/media`, as a multipart form.

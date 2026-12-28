@@ -26,14 +26,23 @@ pub async fn enabled() -> laravel::Result<bool> {
 fn is_bot(agent: &str) -> bool {
     let agent = agent.to_ascii_lowercase();
 
-    agent.is_empty() || ["bot", "spider", "crawl", "curl", "wget", "headless", "preview"].iter().any(|word| agent.contains(word))
+    agent.is_empty()
+        || ["bot", "spider", "crawl", "curl", "wget", "headless", "preview"]
+            .iter()
+            .any(|word| agent.contains(word))
 }
 
 /// The other site's host name; empty for our own pages and for none.
 fn source(referrer: &str, host: &str) -> String {
-    let name = referrer.split_once("://").map_or("", |(_, rest)| rest.split(['/', '?', '#']).next().unwrap_or_default());
+    let name = referrer
+        .split_once("://")
+        .map_or("", |(_, rest)| rest.split(['/', '?', '#']).next().unwrap_or_default());
 
-    if name == host { String::new() } else { name.chars().take(191).collect() }
+    if name == host {
+        String::new()
+    } else {
+        name.chars().take(191).collect()
+    }
 }
 
 #[middleware]
@@ -42,8 +51,20 @@ pub async fn track(request: Request, next: Next) -> laravel::Result<Response> {
         return Ok(next.run(request).await);
     }
 
-    let header = |name: &str| request.headers().get(name).and_then(|value| value.to_str().ok()).unwrap_or_default().to_owned();
-    let (agent, referrer, host, untracked) = (header("user-agent"), header("referer"), header("host"), header("dnt") == "1");
+    let header = |name: &str| {
+        request
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let (agent, referrer, host, untracked) = (
+        header("user-agent"),
+        header("referer"),
+        header("host"),
+        header("dnt") == "1",
+    );
     let path: String = request.uri().path().chars().take(191).collect();
     let ip = request.ip().to_string();
 
@@ -67,7 +88,11 @@ async fn record(path: &str, referrer: &str, ip: &str, agent: &str) -> laravel::R
     let day: String = super::now().chars().take(10).collect();
     let secret = std::env::var("APP_KEY").unwrap_or_default();
     let visitor = users::sha256(&format!("{day}|{secret}|{ip}|{agent}"));
-    let device = if agent.to_ascii_lowercase().contains("mobi") { "mobile" } else { "desktop" };
+    let device = if agent.to_ascii_lowercase().contains("mobi") {
+        "mobile"
+    } else {
+        "desktop"
+    };
 
     super::sql("INSERT INTO wordr_views (blog_id, day, path, referrer, device, visitor) VALUES (?, ?, ?, ?, ?, ?)")?
         .bind(site::id())
@@ -85,7 +110,9 @@ async fn record(path: &str, referrer: &str, ip: &str, agent: &str) -> laravel::R
 fn day_before(days: i64) -> String {
     let then = laravel::now().timestamp().as_second() - days * 86_400;
 
-    laravel::time::Timestamp::from_second(then).map(|at| at.to_string().chars().take(10).collect()).unwrap_or_default()
+    laravel::time::Timestamp::from_second(then)
+        .map(|at| at.to_string().chars().take(10).collect())
+        .unwrap_or_default()
 }
 
 /// Views and distinct visitors of each of the last `days` days, oldest first.
@@ -98,7 +125,10 @@ pub async fn daily(days: i64) -> laravel::Result<Vec<(String, i64, i64)>> {
     let mut counted = std::collections::HashMap::new();
 
     for row in rows {
-        counted.insert(row.try_get::<String>("day")?, (row.try_get::<i64>("views")?, row.try_get::<i64>("visitors")?));
+        counted.insert(
+            row.try_get::<String>("day")?,
+            (row.try_get::<i64>("views")?, row.try_get::<i64>("visitors")?),
+        );
     }
 
     Ok((0..days)
@@ -114,9 +144,15 @@ pub async fn daily(days: i64) -> laravel::Result<Vec<(String, i64, i64)>> {
 /// The ten most frequent values of one column.
 pub async fn top(column: &str, days: i64) -> laravel::Result<Vec<(String, i64)>> {
     let query = match column {
-        "path" => "SELECT path AS name, COUNT(*) AS views FROM wordr_views WHERE blog_id = ? AND day >= ? GROUP BY path ORDER BY views DESC LIMIT 10",
-        "referrer" => "SELECT referrer AS name, COUNT(*) AS views FROM wordr_views WHERE blog_id = ? AND day >= ? AND referrer <> '' GROUP BY referrer ORDER BY views DESC LIMIT 10",
-        _ => "SELECT device AS name, COUNT(*) AS views FROM wordr_views WHERE blog_id = ? AND day >= ? GROUP BY device ORDER BY views DESC",
+        "path" => {
+            "SELECT path AS name, COUNT(*) AS views FROM wordr_views WHERE blog_id = ? AND day >= ? GROUP BY path ORDER BY views DESC LIMIT 10"
+        }
+        "referrer" => {
+            "SELECT referrer AS name, COUNT(*) AS views FROM wordr_views WHERE blog_id = ? AND day >= ? AND referrer <> '' GROUP BY referrer ORDER BY views DESC LIMIT 10"
+        }
+        _ => {
+            "SELECT device AS name, COUNT(*) AS views FROM wordr_views WHERE blog_id = ? AND day >= ? GROUP BY device ORDER BY views DESC"
+        }
     };
 
     super::sql(query)?
@@ -131,7 +167,10 @@ pub async fn top(column: &str, days: i64) -> laravel::Result<Vec<(String, i64)>>
 
 /// Drops what is older than a year.
 pub async fn prune() -> laravel::Result<()> {
-    super::sql("DELETE FROM wordr_views WHERE day < ?")?.bind(day_before(365)).delete().await?;
+    super::sql("DELETE FROM wordr_views WHERE day < ?")?
+        .bind(day_before(365))
+        .delete()
+        .await?;
 
     Ok(())
 }

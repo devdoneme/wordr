@@ -10,7 +10,7 @@ use minijinja::{Environment, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::plugins::Extensions;
-use crate::wordr::{content_dir, options, i18n};
+use crate::wordr::{content_dir, i18n, options};
 
 pub const DEFAULT: &str = "default";
 
@@ -147,7 +147,10 @@ impl Theme {
         let overrides = self.overrides.clone();
         let language = self.language;
         environment.set_loader(move |name| {
-            Ok(overrides.get(name).cloned().or_else(|| load(&dirs, name).map(|source| i18n::template(language, &source))))
+            Ok(overrides
+                .get(name)
+                .cloned()
+                .or_else(|| load(&dirs, name).map(|source| i18n::template(language, &source))))
         });
 
         let actions = extensions.clone();

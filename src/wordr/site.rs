@@ -13,8 +13,15 @@ tokio::task_local! {
 }
 
 pub const SITE_TABLES: [&str; 9] = [
-    "posts", "postmeta", "terms", "term_taxonomy", "term_relationships", "termmeta",
-    "comments", "commentmeta", "options",
+    "posts",
+    "postmeta",
+    "terms",
+    "term_taxonomy",
+    "term_relationships",
+    "termmeta",
+    "comments",
+    "commentmeta",
+    "options",
 ];
 const SHARED_TABLES: [&str; 4] = ["users", "usermeta", "blogs", "views"];
 
@@ -42,7 +49,11 @@ pub fn base_prefix() -> String {
 }
 
 pub fn prefix_of(site: i64) -> String {
-    if site <= 1 { base_prefix() } else { format!("{}{site}_", base_prefix()) }
+    if site <= 1 {
+        base_prefix()
+    } else {
+        format!("{}{site}_", base_prefix())
+    }
 }
 
 /// Runs `future` as if a request for `site` had arrived.
@@ -58,7 +69,9 @@ pub fn prefixed(sql: &str, base: &str, site: &str) -> String {
 
     while let Some(start) = rest.find("wordr_") {
         let boundary = !rest[..start].chars().next_back().is_some_and(identifier);
-        let end = rest[start + 6..].find(|c| !identifier(c)).map_or(rest.len(), |i| start + 6 + i);
+        let end = rest[start + 6..]
+            .find(|c| !identifier(c))
+            .map_or(rest.len(), |i| start + 6 + i);
         let table = &rest[start + 6..end];
 
         output.push_str(&rest[..start]);
@@ -120,8 +133,13 @@ pub fn map_addresses(html: &str, change: impl Fn(&str) -> Option<String>) -> Str
     let mut rest = html;
 
     while let Some(at) = rest.find("=\"") {
-        let name_start = rest[..at].rfind(|c: char| !(c.is_ascii_alphabetic() || c == '-')).map_or(0, |i| i + 1);
-        let address = matches!(&rest[name_start..at], "href" | "src" | "action" | "formaction" | "poster");
+        let name_start = rest[..at]
+            .rfind(|c: char| !(c.is_ascii_alphabetic() || c == '-'))
+            .map_or(0, |i| i + 1);
+        let address = matches!(
+            &rest[name_start..at],
+            "href" | "src" | "action" | "formaction" | "poster"
+        );
         output.push_str(&rest[..at + 2]);
         rest = &rest[at + 2..];
 
@@ -153,7 +171,9 @@ pub fn map_addresses(html: &str, change: impl Fn(&str) -> Option<String>) -> Str
 
 /// The address inside `folder`, unless it is there already.
 fn inside(folder: &str, value: &str) -> Option<String> {
-    let done = value.strip_prefix(folder).is_some_and(|tail| tail.is_empty() || tail.starts_with(['/', '?', '#']));
+    let done = value
+        .strip_prefix(folder)
+        .is_some_and(|tail| tail.is_empty() || tail.starts_with(['/', '?', '#']));
 
     (!done).then(|| format!("{folder}{value}"))
 }
@@ -171,7 +191,12 @@ pub async fn resolve_site(request: Request, next: Next) -> laravel::Result<Respo
         return Ok(next.run(request).await);
     }
 
-    let host = request.host().split(':').next().unwrap_or_default().to_ascii_lowercase();
+    let host = request
+        .host()
+        .split(':')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     let blogs = all().await?;
     let path = request.uri().path().to_owned();
     let blog = pick(&blogs, &host, &path);
@@ -195,22 +220,37 @@ pub async fn resolve_site(request: Request, next: Next) -> laravel::Result<Respo
     parts.path_and_query = Some(target.parse().map_err(std::io::Error::other)?);
     *http.uri_mut() = laravel::axum::http::Uri::from_parts(parts).map_err(std::io::Error::other)?;
 
-    let response = SITE.scope(site, next.run(Request::from_http(http))).await.into_response();
+    let response = SITE
+        .scope(site, next.run(Request::from_http(http)))
+        .await
+        .into_response();
 
     rewrite(response, true, |value| inside(&folder, value)).await
 }
 
 /// Changes a response's redirect target and, for pages, its links.
-pub async fn rewrite(response: Response, in_html: bool, change: impl Fn(&str) -> Option<String>) -> laravel::Result<Response> {
+pub async fn rewrite(
+    response: Response,
+    in_html: bool,
+    change: impl Fn(&str) -> Option<String>,
+) -> laravel::Result<Response> {
     let (mut parts, body) = response.into_http().into_parts();
-    let header = |name: &str| parts.headers.get(name).and_then(|value| value.to_str().ok()).unwrap_or_default();
+    let header = |name: &str| {
+        parts
+            .headers
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+    };
     let location = header("location");
 
     if location.starts_with('/')
         && !location.starts_with("//")
         && let Some(value) = change(location)
     {
-        parts.headers.insert("location", value.parse().map_err(std::io::Error::other)?);
+        parts
+            .headers
+            .insert("location", value.parse().map_err(std::io::Error::other)?);
     }
 
     let html = in_html
@@ -221,7 +261,9 @@ pub async fn rewrite(response: Response, in_html: bool, change: impl Fn(&str) ->
             .is_some_and(|value| value.starts_with("text/html"));
 
     let body = if html {
-        let bytes = laravel::axum::body::to_bytes(body, 32 << 20).await.map_err(std::io::Error::other)?;
+        let bytes = laravel::axum::body::to_bytes(body, 32 << 20)
+            .await
+            .map_err(std::io::Error::other)?;
         parts.headers.remove("content-length");
         laravel::axum::body::Body::from(map_addresses(&String::from_utf8_lossy(&bytes), change))
     } else {
@@ -238,7 +280,10 @@ mod tests {
     #[test]
     fn links_move_into_the_folder() {
         assert_eq!(
-            under_folder(r#"<a href="/x">a</a><img src="&#x2f;y.png"><a href="//cdn/z"><a href="/blog/x"><p data="/no">"#, "/blog"),
+            under_folder(
+                r#"<a href="/x">a</a><img src="&#x2f;y.png"><a href="//cdn/z"><a href="/blog/x"><p data="/no">"#,
+                "/blog"
+            ),
             r#"<a href="/blog/x">a</a><img src="/blog&#x2f;y.png"><a href="//cdn/z"><a href="/blog/x"><p data="/no">"#
         );
     }
@@ -246,7 +291,11 @@ mod tests {
     #[test]
     fn only_table_names_are_prefixed() {
         assert_eq!(
-            prefixed("SELECT * FROM wordr_posts p JOIN wordr_users u WHERE k = 'wordr_capabilities' AND xwordr_posts", "a_", "a_2_"),
+            prefixed(
+                "SELECT * FROM wordr_posts p JOIN wordr_users u WHERE k = 'wordr_capabilities' AND xwordr_posts",
+                "a_",
+                "a_2_"
+            ),
             "SELECT * FROM a_2_posts p JOIN a_users u WHERE k = 'wordr_capabilities' AND xwordr_posts"
         );
     }

@@ -43,7 +43,10 @@ fn endpoint(url: &str) -> Option<&'static str> {
     let host = rest.split(['/', '?', '#']).next()?;
     let host = host.strip_prefix("www.").unwrap_or(host);
 
-    PROVIDERS.iter().find(|(known, _)| *known == host).map(|(_, endpoint)| *endpoint)
+    PROVIDERS
+        .iter()
+        .find(|(known, _)| *known == host)
+        .map(|(_, endpoint)| *endpoint)
 }
 
 fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
@@ -93,7 +96,12 @@ fn markup(data: &Value, url: &str) -> Option<String> {
 async fn fetch(endpoint: &str, url: &str) -> Option<String> {
     let encoded: String = url.bytes().map(|byte| format!("%{byte:02X}")).collect();
     let request = client::get(format!("{endpoint}?format=json&url={encoded}"));
-    let response = tokio::time::timeout(Duration::from_secs(5), request).await.ok()?.ok()?.ensure_successful().ok()?;
+    let response = tokio::time::timeout(Duration::from_secs(5), request)
+        .await
+        .ok()?
+        .ok()?
+        .ensure_successful()
+        .ok()?;
 
     markup(&response.json::<Value>().ok()?, url)
 }
@@ -102,7 +110,10 @@ async fn resolve(post_id: i64, endpoint: &str, url: &str) -> laravel::Result<Opt
     let key = format!("_oembed_{}", &users::sha256(url)[..32]);
     let now = laravel::now().timestamp().as_second();
 
-    if let Some(cached) = meta::get(post_id, &key).await?.and_then(|text| serde_json::from_str::<Value>(&text).ok()) {
+    if let Some(cached) = meta::get(post_id, &key)
+        .await?
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    {
         let html = cached["html"].as_str().map(str::to_owned);
         let lifetime = if html.is_some() { 30 * DAY } else { DAY };
 
@@ -124,7 +135,11 @@ pub async fn apply(post_id: i64, html: &str) -> laravel::Result<String> {
 
     for line in html.lines() {
         let trimmed = line.trim();
-        let url = trimmed.strip_prefix("<p>").and_then(|t| t.strip_suffix("</p>")).unwrap_or(trimmed).trim();
+        let url = trimmed
+            .strip_prefix("<p>")
+            .and_then(|t| t.strip_suffix("</p>"))
+            .unwrap_or(trimmed)
+            .trim();
         let plain = url.starts_with("https://") && !url.contains([' ', '<', '"']);
         let mut replacement = if plain { format::player(url) } else { None };
 

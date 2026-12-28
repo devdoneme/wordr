@@ -12,14 +12,16 @@ use crate::themes;
 use crate::wordr::content_dir;
 
 /// Templates, styles and settings. Scripts are left to the file system.
-fn editable(name: &str) -> bool {
+pub(crate) fn editable(name: &str) -> bool {
     name.len() <= 100
         && !name.starts_with('.')
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
         && [".html", ".css", ".toml"].iter().any(|suffix| name.ends_with(suffix))
 }
 
-fn files(slug: &str) -> Vec<String> {
+pub(crate) fn files(slug: &str) -> Vec<String> {
     let mut found: Vec<String> = std::fs::read_dir(content_dir::themes().join(slug))
         .into_iter()
         .flatten()
@@ -51,8 +53,16 @@ pub async fn edit(session: Session, Query(query): Query<EditorQuery>) -> laravel
     let slug = query.theme.unwrap_or_default();
     let dir = folder(&slug)?;
     let files = files(&slug);
-    let file = query.file.filter(|name| files.contains(name)).or_else(|| files.first().cloned()).unwrap_or_default();
-    let source = if file.is_empty() { String::new() } else { std::fs::read_to_string(dir.join(&file))? };
+    let file = query
+        .file
+        .filter(|name| files.contains(name))
+        .or_else(|| files.first().cloned())
+        .unwrap_or_default();
+    let source = if file.is_empty() {
+        String::new()
+    } else {
+        std::fs::read_to_string(dir.join(&file))?
+    };
     let data = context! { theme => slug, files => Value::from_serialize(files), file, source };
 
     page("theme-editor.html", &session, &me, data).await
@@ -75,7 +85,11 @@ pub async fn update(session: Session, request: Request) -> laravel::Result<Redir
 
     // A new template may be created; nothing outside the theme folder.
     if !editable(&file) {
-        return Ok(back(&session, &format!("/wordr-admin/theme-editor?theme={slug}"), "Use a .html, .css or .toml file name."));
+        return Ok(back(
+            &session,
+            &format!("/wordr-admin/theme-editor?theme={slug}"),
+            "Use a .html, .css or .toml file name.",
+        ));
     }
 
     let source = input.source.unwrap_or_default().replace("\r\n", "\n");

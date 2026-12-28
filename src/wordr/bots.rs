@@ -5,7 +5,14 @@ use super::options;
 
 /// Crawlers that collect text for AI models.
 pub const AI: [&str; 9] = [
-    "GPTBot", "ClaudeBot", "anthropic-ai", "CCBot", "Google-Extended", "PerplexityBot", "Bytespider", "Amazonbot",
+    "GPTBot",
+    "ClaudeBot",
+    "anthropic-ai",
+    "CCBot",
+    "Google-Extended",
+    "PerplexityBot",
+    "Bytespider",
+    "Amazonbot",
     "meta-externalagent",
 ];
 
@@ -14,11 +21,26 @@ fn usable(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
 
     name.len() >= 3
-        && !["mozilla", "applewebkit", "chrome", "safari", "gecko", "firefox", "like gecko"].iter().any(|common| common.contains(&lower))
+        && ![
+            "mozilla",
+            "applewebkit",
+            "chrome",
+            "safari",
+            "gecko",
+            "firefox",
+            "like gecko",
+        ]
+        .iter()
+        .any(|common| common.contains(&lower))
 }
 
 pub fn parse(list: &str) -> Vec<String> {
-    list.lines().map(str::trim).filter(|line| usable(line)).map(str::to_owned).take(100).collect()
+    list.lines()
+        .map(str::trim)
+        .filter(|line| usable(line))
+        .map(str::to_owned)
+        .take(100)
+        .collect()
 }
 
 /// Every name the site refuses.
@@ -39,7 +61,11 @@ pub fn matches(agent: &str, names: &[String]) -> bool {
 }
 
 pub async fn robots_rules() -> laravel::Result<String> {
-    Ok(blocked().await?.iter().map(|name| format!("\nUser-agent: {name}\nDisallow: /\n")).collect())
+    Ok(blocked()
+        .await?
+        .iter()
+        .map(|name| format!("\nUser-agent: {name}\nDisallow: /\n"))
+        .collect())
 }
 
 #[cfg(test)]

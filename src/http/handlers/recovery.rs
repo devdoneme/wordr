@@ -42,7 +42,14 @@ pub async fn send(session: Session, request: Request) -> laravel::Result<Html> {
     }
 
     // The same answer either way, so accounts cannot be discovered.
-    admin::recovery_page(&session, "lost", Some("If that account exists, we have emailed it a link."), "", "").await
+    admin::recovery_page(
+        &session,
+        "lost",
+        Some("If that account exists, we have emailed it a link."),
+        "",
+        "",
+    )
+    .await
 }
 
 async fn user_for(login: &str, key: &str) -> laravel::Result<Option<User>> {
@@ -55,7 +62,9 @@ async fn user_for(login: &str, key: &str) -> laravel::Result<Option<User>> {
         .await?
         .unwrap_or_default();
     let valid = stored.split_once(':').is_some_and(|(sent, hash)| {
-        sent.parse::<i64>().is_ok_and(|sent| laravel::now().timestamp().as_second() - sent < LIFETIME) && hash == users::sha256(key)
+        sent.parse::<i64>()
+            .is_ok_and(|sent| laravel::now().timestamp().as_second() - sent < LIFETIME)
+            && hash == users::sha256(key)
     });
 
     Ok(valid.then_some(user))
@@ -71,10 +80,16 @@ pub async fn form(session: Session, Query(query): Query<ResetQuery>) -> laravel:
     let (login, key) = (query.login.unwrap_or_default(), query.key.unwrap_or_default());
 
     if user_for(&login, &key).await?.is_none() {
-        return Ok(admin::recovery_page(&session, "lost", Some("That link is invalid or has expired."), "", "").await?.into_response());
+        return Ok(
+            admin::recovery_page(&session, "lost", Some("That link is invalid or has expired."), "", "")
+                .await?
+                .into_response(),
+        );
     }
 
-    Ok(admin::recovery_page(&session, "reset", None, &login, &key).await?.into_response())
+    Ok(admin::recovery_page(&session, "reset", None, &login, &key)
+        .await?
+        .into_response())
 }
 
 #[laravel::input]
@@ -90,14 +105,20 @@ pub async fn reset(session: Session, request: Request) -> laravel::Result<Respon
     let password = input.pwd.unwrap_or_default();
 
     let Some(user) = user_for(&login, &key).await? else {
-        return Ok(admin::recovery_page(&session, "lost", Some("That link is invalid or has expired."), "", "").await?.into_response());
+        return Ok(
+            admin::recovery_page(&session, "lost", Some("That link is invalid or has expired."), "", "")
+                .await?
+                .into_response(),
+        );
     };
 
     let shortest = security::password_min().await?;
 
     if password.chars().count() < shortest {
         let message = format!("Use at least {shortest} characters.");
-        return Ok(admin::recovery_page(&session, "reset", Some(&message), &login, &key).await?.into_response());
+        return Ok(admin::recovery_page(&session, "reset", Some(&message), &login, &key)
+            .await?
+            .into_response());
     }
 
     users::set_password(user.id, &password).await?;

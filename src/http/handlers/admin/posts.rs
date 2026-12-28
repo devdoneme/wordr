@@ -5,8 +5,8 @@ use minijinja::{Value, context};
 
 use super::{back, extensions, page, registry};
 use crate::http::handlers::auth::require;
-use crate::wordr::seo;
 use crate::wordr::posts::{self, Draft, Filter, Post};
+use crate::wordr::seo;
 use crate::wordr::types::{PostType, Registry};
 use crate::wordr::users::User;
 use crate::wordr::{format, media, meta, terms, time};
@@ -86,7 +86,11 @@ pub async fn index(session: Session, Query(query): Query<ListQuery>) -> laravel:
 
 async fn form(session: &Session, me: &User, registry: &Registry, post: &Post) -> laravel::Result<Html> {
     let saved = post.id > 0;
-    let selected = if saved { terms::for_post(post.id).await? } else { Vec::new() };
+    let selected = if saved {
+        terms::for_post(post.id).await?
+    } else {
+        Vec::new()
+    };
     let mut choices = Vec::new();
 
     for taxonomy in registry.taxonomies_for(&post.post_type) {
@@ -100,25 +104,48 @@ async fn form(session: &Session, me: &User, registry: &Registry, post: &Post) ->
     }
 
     let fields: Vec<_> = if saved {
-        meta::all(post.id).await?.into_iter().filter(|(key, _)| !key.starts_with('_')).collect()
+        meta::all(post.id)
+            .await?
+            .into_iter()
+            .filter(|(key, _)| !key.starts_with('_'))
+            .collect()
     } else {
         Vec::new()
     };
     let thumbnail: i64 = if saved {
-        meta::get(post.id, "_thumbnail_id").await?.and_then(|id| id.parse().ok()).unwrap_or(0)
+        meta::get(post.id, "_thumbnail_id")
+            .await?
+            .and_then(|id| id.parse().ok())
+            .unwrap_or(0)
     } else {
         0
     };
-    let revisions = if saved { posts::revisions(post.id).await? } else { Vec::new() };
+    let revisions = if saved {
+        posts::revisions(post.id).await?
+    } else {
+        Vec::new()
+    };
     let images: Vec<_> = if me.can("upload_files") {
-        media::recent(100).await?.into_iter().filter(|file| file.is_image).collect()
+        media::recent(100)
+            .await?
+            .into_iter()
+            .filter(|file| file.is_image)
+            .collect()
     } else {
         Vec::new()
     };
     let search = async |key: &str| -> laravel::Result<String> {
-        Ok(if saved { meta::get(post.id, key).await?.unwrap_or_default() } else { String::new() })
+        Ok(if saved {
+            meta::get(post.id, key).await?.unwrap_or_default()
+        } else {
+            String::new()
+        })
     };
-    let report = if saved { Some(super::seo::report_on(post).await?) } else { None };
+    let report = if saved {
+        Some(super::seo::report_on(post).await?)
+    } else {
+        None
+    };
     let data = context! {
         seo => context! {
             title => search(seo::TITLE).await?,
@@ -151,8 +178,15 @@ pub async fn check(session: Session, request: Request) -> laravel::Result<Respon
     let input = request.parse::<PostForm>()?;
     let title = input.title.unwrap_or_default();
     let content = input.content.unwrap_or_default();
-    let draft = Post { excerpt: input.excerpt.unwrap_or_default(), content: content.clone(), ..Post::default() };
-    let slug = input.slug.filter(|slug| !slug.is_empty()).unwrap_or_else(|| format::slugify(&title));
+    let draft = Post {
+        excerpt: input.excerpt.unwrap_or_default(),
+        content: content.clone(),
+        ..Post::default()
+    };
+    let slug = input
+        .slug
+        .filter(|slug| !slug.is_empty())
+        .unwrap_or_else(|| format::slugify(&title));
     let report = seo::analyze(&seo::Entry {
         title: &title,
         seo_title: &input.seo_title.unwrap_or_default(),
@@ -248,7 +282,11 @@ async fn save(me: &User, session: &Session, existing: Option<Post>, input: PostF
 
     match &date {
         Some((_, gmt)) if matches!(status, "publish" | "future") => {
-            status = if *gmt > crate::wordr::now() { "future" } else { "publish" };
+            status = if *gmt > crate::wordr::now() {
+                "future"
+            } else {
+                "publish"
+            };
         }
         _ if status == "future" && !existing.as_ref().is_some_and(|post| post.status == "future") => status = "publish",
         _ => {}
@@ -272,7 +310,11 @@ async fn save(me: &User, session: &Session, existing: Option<Post>, input: PostF
         excerpt: &excerpt,
         slug: &slug,
         status,
-        comment_status: if input.comment_status.is_some() { "open" } else { "closed" },
+        comment_status: if input.comment_status.is_some() {
+            "open"
+        } else {
+            "closed"
+        },
         date,
     };
     let id = match existing {
@@ -303,7 +345,11 @@ async fn save(me: &User, session: &Session, existing: Option<Post>, input: PostF
         ] {
             let value: String = value.unwrap_or_default().trim().chars().take(300).collect();
 
-            if value.is_empty() { meta::delete(id, key).await?; } else { meta::set(id, key, &value).await?; }
+            if value.is_empty() {
+                meta::delete(id, key).await?;
+            } else {
+                meta::set(id, key, &value).await?;
+            }
         }
     }
 
@@ -314,7 +360,15 @@ async fn save(me: &User, session: &Session, existing: Option<Post>, input: PostF
         _ => meta::delete(id, "_thumbnail_id").await?,
     }
 
-    save_terms(id, &registry, &post_type, input.terms.unwrap_or_default(), input.typed_taxonomies.unwrap_or_default(), input.typed.unwrap_or_default()).await?;
+    save_terms(
+        id,
+        &registry,
+        &post_type,
+        input.terms.unwrap_or_default(),
+        input.typed_taxonomies.unwrap_or_default(),
+        input.typed.unwrap_or_default(),
+    )
+    .await?;
 
     let mut event = rhai::Map::new();
     event.insert("id".into(), id.into());
@@ -345,7 +399,11 @@ async fn save_terms(
 
     for taxonomy in &taxonomies {
         if taxonomy.hierarchical {
-            let known: Vec<i64> = terms::all(&taxonomy.name).await?.iter().map(|term| term.taxonomy_id).collect();
+            let known: Vec<i64> = terms::all(&taxonomy.name)
+                .await?
+                .iter()
+                .map(|term| term.taxonomy_id)
+                .collect();
             let mut chosen: Vec<i64> = ticked.iter().copied().filter(|id| known.contains(id)).collect();
 
             if taxonomy.name == "category" && chosen.is_empty() {
@@ -361,7 +419,12 @@ async fn save_terms(
             continue;
         }
 
-        for term in value.unwrap_or_default().split(',').map(str::trim).filter(|term| !term.is_empty()) {
+        for term in value
+            .unwrap_or_default()
+            .split(',')
+            .map(str::trim)
+            .filter(|term| !term.is_empty())
+        {
             if !format::slugify(term).is_empty() {
                 ids.push(terms::ensure(name, term).await?);
             }
@@ -405,14 +468,22 @@ pub async fn status(Params(id): Params<i64>, session: Session, request: Request)
     }
     terms::recount().await?;
 
-    Ok(back(&session, &format!("/wordr-admin/edit?post_type={}", post.post_type), "Updated."))
+    Ok(back(
+        &session,
+        &format!("/wordr-admin/edit?post_type={}", post.post_type),
+        "Updated.",
+    ))
 }
 
 pub async fn restore(Params((id, revision)): Params<(i64, i64)>, session: Session) -> laravel::Result<Redirect> {
     let me = require(&session, "edit_posts").await?;
     editable(&me, &registry().await?, id).await?;
 
-    let notice = if posts::restore_revision(id, revision).await? { "Revision restored." } else { "No such revision." };
+    let notice = if posts::restore_revision(id, revision).await? {
+        "Revision restored."
+    } else {
+        "No such revision."
+    };
 
     Ok(back(&session, &format!("/wordr-admin/post/{id}"), notice))
 }

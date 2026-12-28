@@ -74,7 +74,12 @@ impl Value {
 }
 
 fn record<const N: usize>(fields: [(&str, Value); N]) -> Value {
-    Value::Struct(fields.into_iter().map(|(name, value)| (name.to_owned(), value)).collect())
+    Value::Struct(
+        fields
+            .into_iter()
+            .map(|(name, value)| (name.to_owned(), value))
+            .collect(),
+    )
 }
 
 fn child<'a, 'i>(node: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
@@ -141,32 +146,90 @@ fn respond(result: Result<Value, Fault>) -> Response {
         }
         Err(Fault(code, message)) => {
             xml.push_str("<fault>");
-            record([("faultCode", Value::Int(code)), ("faultString", Value::Text(message.to_owned()))]).write(&mut xml);
+            record([
+                ("faultCode", Value::Int(code)),
+                ("faultString", Value::Text(message.to_owned())),
+            ])
+            .write(&mut xml);
             xml.push_str("</fault>");
         }
     }
 
     xml.push_str("</methodResponse>");
-    xml.into_response().with_header("content-type", "text/xml; charset=utf-8")
+    xml.into_response()
+        .with_header("content-type", "text/xml; charset=utf-8")
 }
 
 /// Every method but pingback, which lets strangers make a site send requests.
 const METHODS: &[&str] = &[
-    "system.listMethods", "system.getCapabilities", "system.multicall", "demo.sayHello", "demo.addTwoNumbers",
-    "wordr.getUsersBlogs", "wordr.getPosts", "wordr.getPost", "wordr.newPost", "wordr.editPost", "wordr.deletePost",
-    "wordr.getPages", "wordr.getPage", "wordr.getPageList", "wordr.newPage", "wordr.editPage", "wordr.deletePage",
-    "wordr.getCategories", "wordr.getTags", "wordr.newCategory", "wordr.deleteCategory", "wordr.suggestCategories",
-    "wordr.getTaxonomies", "wordr.getTaxonomy", "wordr.getTerms", "wordr.getTerm", "wordr.newTerm", "wordr.editTerm", "wordr.deleteTerm",
-    "wordr.getPostTypes", "wordr.getPostType", "wordr.getPostFormats", "wordr.getPostStatusList", "wordr.getPageStatusList",
-    "wordr.getComments", "wordr.getComment", "wordr.newComment", "wordr.editComment", "wordr.deleteComment",
-    "wordr.getCommentCount", "wordr.getCommentStatusList", "wordr.getOptions", "wordr.setOptions",
-    "wordr.getUsers", "wordr.getUser", "wordr.getProfile", "wordr.editProfile", "wordr.getAuthors",
-    "wordr.getMediaLibrary", "wordr.getMediaItem", "wordr.uploadFile",
-    "metaWeblog.getRecentPosts", "metaWeblog.newPost", "metaWeblog.getPost", "metaWeblog.editPost",
-    "metaWeblog.getCategories", "metaWeblog.newMediaObject", "metaWeblog.deletePost",
-    "metaWeblog.getUsersBlogs", "blogger.getUsersBlogs", "blogger.getUserInfo", "blogger.deletePost",
-    "mt.getCategoryList", "mt.getPostCategories", "mt.setPostCategories", "mt.publishPost",
-    "mt.getRecentPostTitles", "mt.supportedMethods",
+    "system.listMethods",
+    "system.getCapabilities",
+    "system.multicall",
+    "demo.sayHello",
+    "demo.addTwoNumbers",
+    "wordr.getUsersBlogs",
+    "wordr.getPosts",
+    "wordr.getPost",
+    "wordr.newPost",
+    "wordr.editPost",
+    "wordr.deletePost",
+    "wordr.getPages",
+    "wordr.getPage",
+    "wordr.getPageList",
+    "wordr.newPage",
+    "wordr.editPage",
+    "wordr.deletePage",
+    "wordr.getCategories",
+    "wordr.getTags",
+    "wordr.newCategory",
+    "wordr.deleteCategory",
+    "wordr.suggestCategories",
+    "wordr.getTaxonomies",
+    "wordr.getTaxonomy",
+    "wordr.getTerms",
+    "wordr.getTerm",
+    "wordr.newTerm",
+    "wordr.editTerm",
+    "wordr.deleteTerm",
+    "wordr.getPostTypes",
+    "wordr.getPostType",
+    "wordr.getPostFormats",
+    "wordr.getPostStatusList",
+    "wordr.getPageStatusList",
+    "wordr.getComments",
+    "wordr.getComment",
+    "wordr.newComment",
+    "wordr.editComment",
+    "wordr.deleteComment",
+    "wordr.getCommentCount",
+    "wordr.getCommentStatusList",
+    "wordr.getOptions",
+    "wordr.setOptions",
+    "wordr.getUsers",
+    "wordr.getUser",
+    "wordr.getProfile",
+    "wordr.editProfile",
+    "wordr.getAuthors",
+    "wordr.getMediaLibrary",
+    "wordr.getMediaItem",
+    "wordr.uploadFile",
+    "metaWeblog.getRecentPosts",
+    "metaWeblog.newPost",
+    "metaWeblog.getPost",
+    "metaWeblog.editPost",
+    "metaWeblog.getCategories",
+    "metaWeblog.newMediaObject",
+    "metaWeblog.deletePost",
+    "metaWeblog.getUsersBlogs",
+    "blogger.getUsersBlogs",
+    "blogger.getUserInfo",
+    "blogger.deletePost",
+    "mt.getCategoryList",
+    "mt.getPostCategories",
+    "mt.setPostCategories",
+    "mt.publishPost",
+    "mt.getRecentPostTitles",
+    "mt.supportedMethods",
 ];
 
 async fn login(name: Option<&Value>, password: Option<&Value>) -> laravel::Result<Option<User>> {
@@ -246,11 +309,14 @@ fn comment_record(comment: &Comment) -> Value {
         ("author", text(&comment.author)),
         ("author_email", text(&comment.email)),
         ("content", text(&comment.content)),
-        ("status", text(match comment.approved.as_str() {
-            "1" => "approve",
-            "0" => "hold",
-            other => other,
-        })),
+        (
+            "status",
+            text(match comment.approved.as_str() {
+                "1" => "approve",
+                "0" => "hold",
+                other => other,
+            }),
+        ),
         ("date_created_gmt", text(&comment.date)),
     ])
 }
@@ -296,7 +362,11 @@ impl Call<'_> {
     }
 
     fn option(&self, index: usize, name: &str) -> String {
-        self.rest.get(index).and_then(|v| v.field(name)).map(Value::text).unwrap_or_default()
+        self.rest
+            .get(index)
+            .and_then(|v| v.field(name))
+            .map(Value::text)
+            .unwrap_or_default()
     }
 
     async fn post(&self, id: i64) -> laravel::Result<Option<Post>> {
@@ -306,7 +376,13 @@ impl Call<'_> {
     }
 
     /// Creates a post, or updates `existing`, from a content struct.
-    async fn save(&self, existing: Option<Post>, content: &Value, forced_type: Option<&str>, publish: Option<bool>) -> laravel::Result<Result<i64, Fault>> {
+    async fn save(
+        &self,
+        existing: Option<Post>,
+        content: &Value,
+        forced_type: Option<&str>,
+        publish: Option<bool>,
+    ) -> laravel::Result<Result<i64, Fault>> {
         let user = &self.user;
         let field = |a: &str, b: &str| content.field(a).or_else(|| content.field(b)).map(Value::text);
         let old = existing.clone().unwrap_or(Post {
@@ -394,7 +470,11 @@ impl Call<'_> {
         let (found, _) = posts::list(&Filter {
             post_type,
             status: "any",
-            author_id: if self.user.can("edit_others_posts") { 0 } else { self.user.id },
+            author_id: if self.user.can("edit_others_posts") {
+                0
+            } else {
+                self.user.id
+            },
             limit: if limit > 0 { limit.min(100) } else { 10 },
             ..Filter::default()
         })
@@ -410,11 +490,19 @@ impl Call<'_> {
 
         let name = data.field("name").map(Value::text).unwrap_or_default();
         let name = name.rsplit(['/', '\\']).next().unwrap_or_default();
-        let encoded: String = data.field("bits").map(Value::text).unwrap_or_default().split_whitespace().collect();
+        let encoded: String = data
+            .field("bits")
+            .map(Value::text)
+            .unwrap_or_default()
+            .split_whitespace()
+            .collect();
         let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(encoded) else {
             return Ok(Err(Fault(400, "The file is not valid base64.")));
         };
-        let extension = name.rsplit_once('.').map(|(_, extension)| extension.to_ascii_lowercase()).unwrap_or_default();
+        let extension = name
+            .rsplit_once('.')
+            .map(|(_, extension)| extension.to_ascii_lowercase())
+            .unwrap_or_default();
 
         Ok(match media::store(self.user.id, name, &extension, bytes).await? {
             Ok(id) => Ok(media_record(&media::find(id).await?.or_abort(404)?)),
@@ -450,7 +538,11 @@ impl Call<'_> {
 
             // Posts and pages.
             "wordr.getPosts" | "metaWeblog.getRecentPosts" | "mt.getRecentPostTitles" | "wordr.getPages" if editor => {
-                let post_type = if self.method == "wordr.getPages" { "page".to_owned() } else { self.option(0, "post_type") };
+                let post_type = if self.method == "wordr.getPages" {
+                    "page".to_owned()
+                } else {
+                    self.option(0, "post_type")
+                };
                 let post_type = if post_type.is_empty() { "post" } else { &post_type };
                 let limit = self.option(0, "number").parse().unwrap_or_else(|_| self.number(0));
 
@@ -458,11 +550,13 @@ impl Call<'_> {
                     return Ok(Err(missing()));
                 }
 
-                Ok(Value::Array(self.list(post_type, limit).await?.iter().map(post_record).collect()))
+                Ok(Value::Array(
+                    self.list(post_type, limit).await?.iter().map(post_record).collect(),
+                ))
             }
-            "wordr.getPageList" if editor => {
-                Ok(Value::Array(self.list("page", 100).await?.iter().map(post_record).collect()))
-            }
+            "wordr.getPageList" if editor => Ok(Value::Array(
+                self.list("page", 100).await?.iter().map(post_record).collect(),
+            )),
             "wordr.getPost" | "wordr.getPage" | "metaWeblog.getPost" => match self.post(self.number(0)).await? {
                 Some(post) => Ok(post_record(&post)),
                 None => Err(missing()),
@@ -475,13 +569,17 @@ impl Call<'_> {
                 }
                 None => Err(Fault(400, "Missing content.")),
             },
-            "wordr.editPost" | "wordr.editPage" | "metaWeblog.editPost" => match (self.post(self.number(0)).await?, self.rest.get(1)) {
-                (Some(post), Some(content)) => {
-                    let publish = self.rest.get(2).map(|v| v.int() == 1);
-                    self.save(Some(post), content, None, publish).await?.map(|_| Value::Bool(true))
+            "wordr.editPost" | "wordr.editPage" | "metaWeblog.editPost" => {
+                match (self.post(self.number(0)).await?, self.rest.get(1)) {
+                    (Some(post), Some(content)) => {
+                        let publish = self.rest.get(2).map(|v| v.int() == 1);
+                        self.save(Some(post), content, None, publish)
+                            .await?
+                            .map(|_| Value::Bool(true))
+                    }
+                    _ => Err(missing()),
                 }
-                _ => Err(missing()),
-            },
+            }
             "wordr.deletePost" | "wordr.deletePage" | "metaWeblog.deletePost" | "blogger.deletePost" => {
                 match self.post(self.number(0)).await? {
                     Some(post) => {
@@ -502,14 +600,22 @@ impl Call<'_> {
             },
 
             // Categories, tags and other taxonomies.
-            "wordr.getCategories" | "metaWeblog.getCategories" | "mt.getCategoryList" if editor => {
-                Ok(Value::Array(terms::all("category").await?.iter().map(term_record).collect()))
-            }
-            "wordr.getTags" if editor => Ok(Value::Array(terms::all("post_tag").await?.iter().map(term_record).collect())),
+            "wordr.getCategories" | "metaWeblog.getCategories" | "mt.getCategoryList" if editor => Ok(Value::Array(
+                terms::all("category").await?.iter().map(term_record).collect(),
+            )),
+            "wordr.getTags" if editor => Ok(Value::Array(
+                terms::all("post_tag").await?.iter().map(term_record).collect(),
+            )),
             "wordr.suggestCategories" if editor => {
                 let wanted = self.string(0).to_lowercase();
                 let found = terms::all("category").await?;
-                Ok(Value::Array(found.iter().filter(|t| t.name.to_lowercase().starts_with(&wanted)).map(term_record).collect()))
+                Ok(Value::Array(
+                    found
+                        .iter()
+                        .filter(|t| t.name.to_lowercase().starts_with(&wanted))
+                        .map(term_record)
+                        .collect(),
+                ))
             }
             "wordr.newCategory" | "wordr.newTerm" if manager => {
                 let taxonomy = match self.method {
@@ -523,7 +629,11 @@ impl Call<'_> {
                 }
 
                 let taxonomy_id = terms::ensure(&taxonomy, &name).await?;
-                let id = terms::all(&taxonomy).await?.into_iter().find(|t| t.taxonomy_id == taxonomy_id).map(|t| t.id);
+                let id = terms::all(&taxonomy)
+                    .await?
+                    .into_iter()
+                    .find(|t| t.taxonomy_id == taxonomy_id)
+                    .map(|t| t.id);
                 Ok(text(id.unwrap_or_default()))
             }
             "wordr.deleteCategory" | "wordr.deleteTerm" if manager => {
@@ -550,7 +660,9 @@ impl Call<'_> {
             "wordr.getTerms" if editor => {
                 let taxonomy = self.string(0);
                 match self.registry.taxonomy(&taxonomy) {
-                    Some(_) => Ok(Value::Array(terms::all(&taxonomy).await?.iter().map(term_record).collect())),
+                    Some(_) => Ok(Value::Array(
+                        terms::all(&taxonomy).await?.iter().map(term_record).collect(),
+                    )),
                     None => Err(missing()),
                 }
             }
@@ -560,27 +672,49 @@ impl Call<'_> {
             },
             "wordr.getTaxonomies" | "wordr.getTaxonomy" if editor => {
                 let describe = |t: &Taxonomy| {
-                    record([("name", text(&t.name)), ("label", text(&t.label)), ("hierarchical", Value::Bool(t.hierarchical))])
+                    record([
+                        ("name", text(&t.name)),
+                        ("label", text(&t.label)),
+                        ("hierarchical", Value::Bool(t.hierarchical)),
+                    ])
                 };
                 match self.method {
                     "wordr.getTaxonomies" => Ok(Value::Array(self.registry.taxonomies.iter().map(describe).collect())),
-                    _ => self.registry.taxonomy(&self.string(0)).map(describe).ok_or_else(missing),
+                    _ => self
+                        .registry
+                        .taxonomy(&self.string(0))
+                        .map(describe)
+                        .ok_or_else(missing),
                 }
             }
             "mt.getPostCategories" => match self.post(self.number(0)).await? {
                 Some(post) => {
                     let found = terms::for_post(post.id).await?;
-                    Ok(Value::Array(found.iter().filter(|t| t.taxonomy == "category").map(term_record).collect()))
+                    Ok(Value::Array(
+                        found
+                            .iter()
+                            .filter(|t| t.taxonomy == "category")
+                            .map(term_record)
+                            .collect(),
+                    ))
                 }
                 None => Err(missing()),
             },
             "mt.setPostCategories" => match self.post(self.number(0)).await? {
                 Some(post) => {
                     let wanted: Vec<i64> = match self.rest.get(1) {
-                        Some(Value::Array(items)) => items.iter().filter_map(|v| v.field("categoryId").map(Value::int)).collect(),
+                        Some(Value::Array(items)) => items
+                            .iter()
+                            .filter_map(|v| v.field("categoryId").map(Value::int))
+                            .collect(),
                         _ => Vec::new(),
                     };
-                    let ids: Vec<i64> = terms::all("category").await?.iter().filter(|t| wanted.contains(&t.id)).map(|t| t.taxonomy_id).collect();
+                    let ids: Vec<i64> = terms::all("category")
+                        .await?
+                        .iter()
+                        .filter(|t| wanted.contains(&t.id))
+                        .map(|t| t.taxonomy_id)
+                        .collect();
                     terms::sync(post.id, &["category"], &ids).await?;
                     Ok(Value::Bool(true))
                 }
@@ -589,13 +723,32 @@ impl Call<'_> {
 
             // Types and statuses.
             "wordr.getPostTypes" | "wordr.getPostType" if editor => {
-                let describe = |t: &PostType| record([("name", text(&t.name)), ("label", text(&t.label)), ("public", Value::Bool(t.public))]);
+                let describe = |t: &PostType| {
+                    record([
+                        ("name", text(&t.name)),
+                        ("label", text(&t.label)),
+                        ("public", Value::Bool(t.public)),
+                    ])
+                };
                 match self.method {
-                    "wordr.getPostTypes" => Ok(Value::Struct(self.registry.post_types.iter().map(|t| (t.name.clone(), describe(t))).collect())),
-                    _ => self.registry.post_type(&self.string(0)).map(describe).ok_or_else(missing),
+                    "wordr.getPostTypes" => Ok(Value::Struct(
+                        self.registry
+                            .post_types
+                            .iter()
+                            .map(|t| (t.name.clone(), describe(t)))
+                            .collect(),
+                    )),
+                    _ => self
+                        .registry
+                        .post_type(&self.string(0))
+                        .map(describe)
+                        .ok_or_else(missing),
                 }
             }
-            "wordr.getPostFormats" if editor => Ok(Value::Struct(BTreeMap::from([("standard".to_owned(), text("Standard"))]))),
+            "wordr.getPostFormats" if editor => Ok(Value::Struct(BTreeMap::from([(
+                "standard".to_owned(),
+                text("Standard"),
+            )]))),
             "wordr.getPostStatusList" | "wordr.getPageStatusList" if editor => Ok(record([
                 ("draft", text("Draft")),
                 ("pending", text("Pending Review")),
@@ -607,7 +760,13 @@ impl Call<'_> {
             "wordr.getComments" if moderator => {
                 let post = self.option(0, "post_id").parse::<i64>().unwrap_or(0);
                 let found = comments::recent().await?;
-                Ok(Value::Array(found.iter().filter(|c| post == 0 || c.post_id == post).map(comment_record).collect()))
+                Ok(Value::Array(
+                    found
+                        .iter()
+                        .filter(|c| post == 0 || c.post_id == post)
+                        .map(comment_record)
+                        .collect(),
+                ))
             }
             "wordr.getComment" if moderator => match comments::find(self.number(0)).await? {
                 Some(comment) => Ok(comment_record(&comment)),
@@ -615,7 +774,11 @@ impl Call<'_> {
             },
             "wordr.getCommentCount" if moderator => {
                 let id = self.number(0);
-                let found: Vec<Comment> = comments::recent().await?.into_iter().filter(|c| c.post_id == id).collect();
+                let found: Vec<Comment> = comments::recent()
+                    .await?
+                    .into_iter()
+                    .filter(|c| c.post_id == id)
+                    .collect();
                 let count = |status: &str| Value::Int(found.iter().filter(|c| c.approved == status).count() as i64);
                 Ok(record([
                     ("approved", count("1")),
@@ -624,9 +787,15 @@ impl Call<'_> {
                     ("total_comments", Value::Int(found.len() as i64)),
                 ]))
             }
-            "wordr.getCommentStatusList" if moderator => Ok(record([("hold", text("Unapproved")), ("approve", text("Approved")), ("spam", text("Spam"))])),
+            "wordr.getCommentStatusList" if moderator => Ok(record([
+                ("hold", text("Unapproved")),
+                ("approve", text("Approved")),
+                ("spam", text("Spam")),
+            ])),
             "wordr.newComment" => {
-                let post = posts::find(self.number(0)).await?.filter(|p| p.is_public() && p.comment_status == "open");
+                let post = posts::find(self.number(0))
+                    .await?
+                    .filter(|p| p.is_public() && p.comment_status == "open");
                 let content = self.option(1, "content");
                 match post {
                     Some(post) if !content.trim().is_empty() => {
@@ -680,7 +849,10 @@ impl Call<'_> {
                             options::set(option, &value).await?;
                         }
                     }
-                    answer.insert(name.to_owned(), record([("value", Value::Text(options::get_or(option, "").await?))]));
+                    answer.insert(
+                        name.to_owned(),
+                        record([("value", Value::Text(options::get_or(option, "").await?))]),
+                    );
                 }
 
                 Ok(Value::Struct(answer))
@@ -693,9 +865,14 @@ impl Call<'_> {
                 }
                 Ok(Value::Bool(true))
             }
-            "wordr.getUsers" if user.can("manage_options") => {
-                Ok(Value::Array(users::all().await?.iter().filter(|u| u.is_member()).map(user_record).collect()))
-            }
+            "wordr.getUsers" if user.can("manage_options") => Ok(Value::Array(
+                users::all()
+                    .await?
+                    .iter()
+                    .filter(|u| u.is_member())
+                    .map(user_record)
+                    .collect(),
+            )),
             "wordr.getUser" if user.can("manage_options") || self.number(0) == user.id => {
                 match users::find(self.number(0)).await?.filter(User::is_member) {
                     Some(found) => Ok(user_record(&found)),
@@ -707,14 +884,20 @@ impl Call<'_> {
                     .await?
                     .iter()
                     .filter(|u| u.is_member() && u.can("edit_posts"))
-                    .map(|u| record([("user_id", text(u.id)), ("user_login", text(&u.login)), ("display_name", text(&u.display_name))]))
+                    .map(|u| {
+                        record([
+                            ("user_id", text(u.id)),
+                            ("user_login", text(&u.login)),
+                            ("display_name", text(&u.display_name)),
+                        ])
+                    })
                     .collect(),
             )),
 
             // Media.
-            "wordr.getMediaLibrary" if user.can("upload_files") => {
-                Ok(Value::Array(media::recent(100).await?.iter().map(media_record).collect()))
-            }
+            "wordr.getMediaLibrary" if user.can("upload_files") => Ok(Value::Array(
+                media::recent(100).await?.iter().map(media_record).collect(),
+            )),
             "wordr.getMediaItem" if user.can("upload_files") => match media::find(self.number(0)).await? {
                 Some(file) => Ok(media_record(&file)),
                 None => Err(missing()),
@@ -736,7 +919,10 @@ async fn dispatch(method: &str, params: &[Value]) -> laravel::Result<Result<Valu
     match method {
         "system.listMethods" | "mt.supportedMethods" => return Ok(Ok(list())),
         "system.getCapabilities" => {
-            return Ok(Ok(record([("system.multicall", record([("specVersion", Value::Int(1))]))])));
+            return Ok(Ok(record([(
+                "system.multicall",
+                record([("specVersion", Value::Int(1))]),
+            )])));
         }
         "demo.sayHello" => return Ok(Ok(text("Hello!"))),
         "demo.addTwoNumbers" => {
@@ -751,7 +937,10 @@ async fn dispatch(method: &str, params: &[Value]) -> laravel::Result<Result<Valu
     // position of the post id when it comes before the credentials.
     let (at, id_at) = match method {
         "wordr.getUsersBlogs" => (0, None),
-        "mt.getPostCategories" | "mt.setPostCategories" | "mt.publishPost" | "metaWeblog.getPost"
+        "mt.getPostCategories"
+        | "mt.setPostCategories"
+        | "mt.publishPost"
+        | "metaWeblog.getPost"
         | "metaWeblog.editPost" => (1, Some(0)),
         "blogger.deletePost" | "metaWeblog.deletePost" => (2, Some(1)),
         "wordr.getPage" | "wordr.editPage" => (2, Some(1)),
@@ -769,7 +958,14 @@ async fn dispatch(method: &str, params: &[Value]) -> laravel::Result<Result<Valu
 
     let registry = super::admin::registry().await?;
 
-    Call { user, method, rest: &rest, registry }.run().await
+    Call {
+        user,
+        method,
+        rest: &rest,
+        registry,
+    }
+    .run()
+    .await
 }
 
 async fn multicall(calls: &[Value]) -> laravel::Result<Value> {
