@@ -57,3 +57,10 @@ id = "hero_button"
 label = "Hero button"
 type = "text"
 default = "Start free"
+
+[[settings]]
+id = "layout"
+label = "Layout"
+type = "select"
+default = "one-column"
+options = [['One column', 'one-column'], ['Two columns, left sidebar', 'two-left'], ['Two columns, right sidebar', 'two-right'], ['Three columns', 'three']]

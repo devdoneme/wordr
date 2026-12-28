@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.0 (2026-12-28)
+
+- Theme layouts: one column, two columns with the sidebar on the left or on the right, or three columns,
+  chosen in Customize. Every bundled theme and the built-in default theme have it, and the three-column
+  layout uses a second sidebar area.
+- Font choice in the bundled themes includes eight Google fonts, loaded only when one is chosen.
+- New sites name their menus Main menu and Footer menu.
+- Accounts-free connectors, admin URL tokens, and starter pages kept as drafts until published.
+
 ## v0.1.0 (2026-12-24)
 
 First release of WordR, a WordPress-style CMS on Laravel for Rust.

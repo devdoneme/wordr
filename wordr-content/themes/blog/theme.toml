@@ -45,3 +45,10 @@ id = "tagline"
 label = "Home page tagline"
 type = "text"
 default = ""
+
+[[settings]]
+id = "layout"
+label = "Layout"
+type = "select"
+default = "one-column"
+options = [['One column', 'one-column'], ['Two columns, left sidebar', 'two-left'], ['Two columns, right sidebar', 'two-right'], ['Three columns', 'three']]

@@ -124,6 +124,23 @@ fn google_import(family: &str) -> String {
     )
 }
 
+/// Column rules for a `layout` other than one column. The templates place the
+/// sidebars only for these, in the areas named here.
+fn layout_css(layout: &str) -> &'static str {
+    match layout {
+        "two-left" => {
+            "main.layout-two-left{display:grid;gap:40px;align-items:start;grid-template-columns:minmax(0,260px) minmax(0,1fr);grid-template-areas:\"side1 content\"}"
+        }
+        "two-right" => {
+            "main.layout-two-right{display:grid;gap:40px;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,260px);grid-template-areas:\"content side1\"}"
+        }
+        "three" => {
+            "main.layout-three{display:grid;gap:40px;align-items:start;grid-template-columns:minmax(0,220px) minmax(0,1fr) minmax(0,220px);grid-template-areas:\"side1 content side2\"}"
+        }
+        _ => "",
+    }
+}
+
 /// The style block for the page head. Untouched settings add nothing, so the
 /// theme's style sheet stays in charge.
 pub fn style(settings: &[Setting], values: &BTreeMap<String, String>) -> String {
@@ -150,11 +167,17 @@ pub fn style(settings: &[Setting], values: &BTreeMap<String, String>) -> String 
     } else {
         format!(":root {{ {variables}}}\n")
     };
+    let columns = match values.get("layout").map(|layout| layout_css(layout)) {
+        Some(rules) if !rules.is_empty() => format!(
+            "\n.layout-content{{grid-area:content;min-width:0}}.layout-side-1{{grid-area:side1;min-width:0}}.layout-side-2{{grid-area:side2;min-width:0}}\n{rules}\n"
+        ),
+        _ => String::new(),
+    };
 
-    if imports.is_empty() && root.is_empty() && extra.is_empty() {
+    if imports.is_empty() && root.is_empty() && extra.is_empty() && columns.is_empty() {
         String::new()
     } else {
-        format!("<style>{imports}{root}{extra}</style>")
+        format!("<style>{imports}{root}{columns}{extra}</style>")
     }
 }
 
@@ -207,6 +230,26 @@ mod tests {
 
         assert!(css.contains("--accent: #ff0000; --width: 900px;"));
         assert_eq!(css.matches('<').count(), 2, "only the style element's own tags: {css}");
+    }
+
+    #[test]
+    fn columns_are_styled_only_when_the_layout_has_them() {
+        let settings = [Setting {
+            id: "layout".into(),
+            default: "one-column".into(),
+            ..Setting::default()
+        }];
+        let with = |layout: &str| BTreeMap::from([("layout".to_owned(), layout.to_owned())]);
+
+        assert!(style(&settings, &with("one-column")).is_empty());
+
+        let three = style(&settings, &with("three"));
+        assert!(three.contains("grid-template-areas:\"side1 content side2\""), "{three}");
+        assert!(three.contains(".layout-side-2{grid-area:side2"), "{three}");
+
+        let two_right = style(&settings, &with("two-right"));
+        assert!(two_right.contains("grid-template-areas:\"content side1\""), "{two_right}");
+        assert!(!two_right.contains("side2\""), "{two_right}");
     }
 
     #[test]

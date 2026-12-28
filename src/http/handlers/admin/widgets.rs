@@ -6,7 +6,11 @@ use super::{back, extensions, page};
 use crate::http::handlers::auth::require;
 use crate::wordr::widgets::{self, Widget};
 
-const SIDEBARS: [(&str, &str); 2] = [("sidebar-1", "Sidebar"), ("footer-1", "Footer")];
+const SIDEBARS: [(&str, &str); 3] = [
+    ("sidebar-1", "Sidebar"),
+    ("sidebar-2", "Second sidebar (three columns)"),
+    ("footer-1", "Footer"),
+];
 
 fn kinds(plugin: Vec<(String, String)>) -> Vec<(String, String)> {
     widgets::BUILT_IN

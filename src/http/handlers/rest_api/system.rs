@@ -985,7 +985,11 @@ async fn global_styles(api: &Api, path: &[&str]) -> Answer {
 
 // Widgets.
 
-const SIDEBARS: [(&str, &str); 2] = [("sidebar-1", "Sidebar"), ("footer-1", "Footer")];
+const SIDEBARS: [(&str, &str); 3] = [
+    ("sidebar-1", "Sidebar"),
+    ("sidebar-2", "Second sidebar (three columns)"),
+    ("footer-1", "Footer"),
+];
 
 fn widget_kinds(api: &Api) -> Vec<(String, String)> {
     widgets::BUILT_IN

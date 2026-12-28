@@ -1,7 +1,9 @@
+</div>
+{% if custom.layout and custom.layout != 'one-column' %}<aside class="layout-side-1">{% if widgets["sidebar-1"] %}{{ widgets["sidebar-1"] }}{% endif %}</aside>{% if custom.layout == 'three' %}<aside class="layout-side-2">{% if widgets["sidebar-2"] %}{{ widgets["sidebar-2"] }}{% endif %}</aside>{% endif %}{% endif %}
 </main>
 <footer class="site">
   {% if categories %}<p>Categories: {% for c in categories %}<a href="/category/{{ c.slug }}">{{ c.name }}</a> {% endfor %}</p>{% endif %}
-  {% if widgets["sidebar-1"] %}<aside class="sidebar">{{ widgets["sidebar-1"] }}</aside>{% endif %}
+  {% if (custom.layout or 'one-column') == 'one-column' and widgets["sidebar-1"] %}<aside class="sidebar">{{ widgets["sidebar-1"] }}</aside>{% endif %}
   {{ do_action("sidebar") }}
   {% if widgets["footer-1"] %}<div class="footer-widgets">{{ widgets["footer-1"] }}</div>{% endif %}
   {% if menus.footer %}<nav>{% for item in menus.footer %}<a href="{{ item.url }}">{{ item.title }}</a>{% endfor %}</nav>{% endif %}
