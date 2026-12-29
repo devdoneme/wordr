@@ -734,3 +734,95 @@ async fn the_admin_pages_need_the_url_token(app: Application) {
         .assert_redirect_to("/wordr-login");
     app.get("/").await.assert_ok().assert_dont_see("?k=");
 }
+
+#[laravel::test]
+async fn pages_carry_structured_data_and_revalidate(app: Application) {
+    install(&app).await;
+
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_see("\"@type\":\"WebSite\"")
+        .assert_see("\"@type\":\"Organization\"")
+        .assert_see("\"urlTemplate\"")
+        .assert_see("hreflang=\"en\"");
+    app.get("/hello-world")
+        .await
+        .assert_ok()
+        .assert_see("\"@type\":\"BreadcrumbList\"")
+        .assert_see("\"@type\":\"Article\"")
+        .assert_see("hreflang=\"x-default\"");
+
+    // A post's comment form carries a token for each visit, so only pages without one match again.
+    let first = app.get("/").await;
+    let etag = first.header("etag").unwrap_or_default().to_owned();
+    assert!(!etag.is_empty(), "pages carry an ETag");
+    assert!(
+        first.header("cache-control").unwrap_or_default().contains("no-cache"),
+        "pages revalidate"
+    );
+    app.get("/")
+        .header("if-none-match", &etag)
+        .await
+        .assert_status(304);
+    app.get("/")
+        .header("if-none-match", "\"stale\"")
+        .await
+        .assert_ok();
+}
+
+#[laravel::test]
+async fn a_post_can_carry_a_price_and_its_translations(app: Application) {
+    install(&app).await;
+    let admin = login(&app, "admin").await;
+
+    app.post(at(&admin, "/wordr-admin/post/1"))
+        .with_cookies_from(&admin)
+        .form([
+            ("post_type", "post"),
+            ("title", "Hello world!"),
+            ("content", "Welcome to WordR. This is your first post."),
+            ("status", "publish"),
+            ("seo_present", "1"),
+            ("seo_price", "19.90"),
+            ("seo_currency", "USD"),
+            ("seo_translations", "vi https://example.com/vi/hello\nxx javascript:alert(1)"),
+        ])
+        .await
+        .assert_redirect();
+
+    app.get("/hello-world")
+        .await
+        .assert_ok()
+        .assert_see("\"@type\":\"Product\"")
+        .assert_see("\"priceCurrency\":\"USD\"")
+        .assert_see("hreflang=\"vi\" href=\"https://example.com/vi/hello\"")
+        .assert_dont_see("javascript:alert");
+}
+
+#[laravel::test]
+async fn pages_are_gzipped_for_readers_that_accept_it(app: Application) {
+    install(&app).await;
+
+    let plain = app.get("/").await;
+    assert_eq!(plain.header("content-encoding"), None);
+    let plain_tag = plain.header("etag").unwrap_or_default().to_owned();
+
+    let zipped = app.get("/").header("accept-encoding", "gzip, br").await;
+    zipped.assert_ok();
+    assert_eq!(zipped.header("content-encoding"), Some("gzip"));
+    assert_eq!(zipped.header("vary"), Some("accept-encoding"));
+    let zipped_tag = zipped.header("etag").unwrap_or_default().to_owned();
+    assert_ne!(plain_tag, zipped_tag, "the two representations need their own tags");
+
+    app.get("/")
+        .header("accept-encoding", "gzip")
+        .header("if-none-match", &zipped_tag)
+        .await
+        .assert_status(304);
+
+    // The theme's stylesheet is compressed too.
+    let css = app.get("/wordr-content/themes/default/style.css").header("accept-encoding", "gzip").await;
+    css.assert_ok();
+    assert_eq!(css.header("content-encoding"), Some("gzip"));
+}

@@ -4908,6 +4908,7 @@ dependencies = [
  "ammonia",
  "base64 0.22.1",
  "bcrypt 0.17.1",
+ "flate2",
  "getrandom 0.3.4",
  "hmac 0.12.1",
  "image",

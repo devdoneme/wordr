@@ -152,6 +152,9 @@ async fn form(session: &Session, me: &User, registry: &Registry, post: &Post) ->
             description => search(seo::DESCRIPTION).await?,
             keyword => search(seo::KEYWORD).await?,
             noindex => !search(seo::NOINDEX).await?.is_empty(),
+            price => search(seo::PRICE).await?,
+            currency => search(seo::CURRENCY).await?,
+            translations => search(seo::TRANSLATIONS).await?,
         },
         report => report.map(|report| Value::from_serialize(&report)),
         post => Value::from_serialize(post),
@@ -257,6 +260,9 @@ pub struct PostForm {
     seo_description: Option<String>,
     seo_keyword: Option<String>,
     seo_noindex: Option<String>,
+    seo_price: Option<String>,
+    seo_currency: Option<String>,
+    seo_translations: Option<String>,
 }
 
 async fn save(me: &User, session: &Session, existing: Option<Post>, input: PostForm) -> laravel::Result<Redirect> {
@@ -342,8 +348,13 @@ async fn save(me: &User, session: &Session, existing: Option<Post>, input: PostF
             (seo::DESCRIPTION, input.seo_description),
             (seo::KEYWORD, input.seo_keyword),
             (seo::NOINDEX, input.seo_noindex),
+            (seo::PRICE, input.seo_price),
+            (seo::CURRENCY, input.seo_currency),
+            (seo::TRANSLATIONS, input.seo_translations),
         ] {
-            let value: String = value.unwrap_or_default().trim().chars().take(300).collect();
+            // Translations take a line each, so they may run longer.
+            let limit = if key == seo::TRANSLATIONS { 2000 } else { 300 };
+            let value: String = value.unwrap_or_default().trim().chars().take(limit).collect();
 
             if value.is_empty() {
                 meta::delete(id, key).await?;

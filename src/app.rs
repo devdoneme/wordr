@@ -15,6 +15,8 @@ pub fn configure() -> ApplicationBuilder {
             middleware.append(crate::wordr::admin_path::admin_path);
             // Sees the path after the admin address has been translated.
             middleware.append(crate::wordr::security::guard);
+            // Pages get an ETag, so repeat visits can be answered with 304.
+            middleware.append(crate::wordr::caching::revalidate);
             middleware.append(crate::wordr::analytics::track);
         })
         .with_routing(|routing, _| {

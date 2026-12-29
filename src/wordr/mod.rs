@@ -4,6 +4,7 @@ pub mod analytics;
 pub mod bots;
 pub mod comments;
 pub mod content_dir;
+pub mod caching;
 pub mod cron;
 pub mod customize;
 pub mod dialect;

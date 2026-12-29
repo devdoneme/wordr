@@ -1,0 +1,485 @@
+/*
+ * WordR UI kit: one stylesheet for the admin and the public theme.
+ * Plain CSS, no build step. Light and dark themes come from the same tokens.
+ * Change the brand with --wr-accent (and --wr-accent-ink, the text on it).
+ *
+ * Usage: <html data-theme="light|dark"> or leave it out to follow the system.
+ */
+
+:root {
+  --wr-accent: #2271b1;
+  --wr-accent-ink: #ffffff;
+  --wr-accent-soft: #e8f1f9;
+
+  --wr-bg: #f6f7f9;
+  --wr-surface: #ffffff;
+  --wr-surface-2: #f0f2f5;
+  --wr-text: #1d2327;
+  --wr-muted: #646970;
+  --wr-border: #e3e6ea;
+
+  --wr-success: #1a7f37;
+  --wr-success-soft: #dafbe1;
+  --wr-warning: #9a6700;
+  --wr-warning-soft: #fff8c5;
+  --wr-danger: #cf222e;
+  --wr-danger-soft: #ffebe9;
+
+  --wr-radius: 14px;
+  --wr-radius-sm: 8px;
+  --wr-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.06);
+  --wr-space: 1rem;
+  --wr-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+[data-theme="dark"] {
+  --wr-accent: #4f9ddf;
+  --wr-accent-ink: #0b1620;
+  --wr-accent-soft: #15293a;
+
+  --wr-bg: #0f1419;
+  --wr-surface: #171d24;
+  --wr-surface-2: #1e262e;
+  --wr-text: #e6e9ec;
+  --wr-muted: #9aa3ad;
+  --wr-border: #2a333d;
+
+  --wr-success: #56d364;
+  --wr-success-soft: #112a1a;
+  --wr-warning: #e3b341;
+  --wr-warning-soft: #2e2611;
+  --wr-danger: #ff7b72;
+  --wr-danger-soft: #3a1714;
+
+  --wr-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --wr-accent: #4f9ddf;
+    --wr-accent-ink: #0b1620;
+    --wr-accent-soft: #15293a;
+    --wr-bg: #0f1419;
+    --wr-surface: #171d24;
+    --wr-surface-2: #1e262e;
+    --wr-text: #e6e9ec;
+    --wr-muted: #9aa3ad;
+    --wr-border: #2a333d;
+    --wr-success: #56d364;
+    --wr-success-soft: #112a1a;
+    --wr-warning: #e3b341;
+    --wr-warning-soft: #2e2611;
+    --wr-danger: #ff7b72;
+    --wr-danger-soft: #3a1714;
+    --wr-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.3);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body.wr-body {
+  margin: 0;
+  font-family: var(--wr-font);
+  background: var(--wr-bg);
+  color: var(--wr-text);
+  line-height: 1.55;
+}
+
+/* Layout: drawer (sidebar) and main column */
+
+.wr-layout {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: 100vh;
+}
+
+.wr-drawer {
+  background: var(--wr-surface);
+  border-right: 1px solid var(--wr-border);
+  padding: 1.25rem 0.75rem;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.wr-drawer__brand {
+  font-weight: 700;
+  font-size: 1.1rem;
+  padding: 0 0.75rem 1rem;
+  color: var(--wr-text);
+  text-decoration: none;
+}
+
+.wr-drawer__link {
+  display: block;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--wr-radius-sm);
+  color: var(--wr-muted);
+  text-decoration: none;
+  margin-bottom: 2px;
+}
+
+.wr-drawer__link:hover {
+  background: var(--wr-surface-2);
+  color: var(--wr-text);
+}
+
+.wr-drawer__link[aria-current="page"] {
+  background: var(--wr-accent-soft);
+  color: var(--wr-accent);
+  font-weight: 600;
+}
+
+/* Mobile: the drawer slides away and a checkbox (no script) opens it */
+.wr-drawer-toggle {
+  display: none;
+}
+
+.wr-menu-button {
+  display: none;
+}
+
+.wr-main {
+  padding: 2rem clamp(1rem, 3vw, 2.5rem);
+  min-width: 0;
+}
+
+.wr-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.wr-page-head h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.wr-muted {
+  color: var(--wr-muted);
+}
+
+/* Card */
+
+.wr-card {
+  background: var(--wr-surface);
+  border: 1px solid var(--wr-border);
+  border-radius: var(--wr-radius);
+  box-shadow: var(--wr-shadow);
+  padding: 1.25rem;
+}
+
+.wr-card + .wr-card {
+  margin-top: 1rem;
+}
+
+.wr-card__title {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+}
+
+/* Stats */
+
+.wr-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+}
+
+.wr-stat__value {
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.wr-stat__label {
+  color: var(--wr-muted);
+  font-size: 0.9rem;
+}
+
+.wr-stat__delta--up {
+  color: var(--wr-success);
+}
+
+.wr-stat__delta--down {
+  color: var(--wr-danger);
+}
+
+/* Badge */
+
+.wr-badge {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--wr-surface-2);
+  color: var(--wr-muted);
+}
+
+.wr-badge--accent {
+  background: var(--wr-accent-soft);
+  color: var(--wr-accent);
+}
+
+.wr-badge--success {
+  background: var(--wr-success-soft);
+  color: var(--wr-success);
+}
+
+.wr-badge--warning {
+  background: var(--wr-warning-soft);
+  color: var(--wr-warning);
+}
+
+.wr-badge--danger {
+  background: var(--wr-danger-soft);
+  color: var(--wr-danger);
+}
+
+/* Table */
+
+.wr-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--wr-border);
+  border-radius: var(--wr-radius);
+  background: var(--wr-surface);
+}
+
+.wr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.wr-table th,
+.wr-table td {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  border-bottom: 1px solid var(--wr-border);
+  white-space: nowrap;
+}
+
+.wr-table th {
+  color: var(--wr-muted);
+  font-weight: 600;
+  background: var(--wr-surface-2);
+}
+
+.wr-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.wr-table tbody tr:hover {
+  background: var(--wr-surface-2);
+}
+
+/* Buttons */
+
+.wr-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1rem;
+  border-radius: var(--wr-radius-sm);
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  background: var(--wr-accent);
+  color: var(--wr-accent-ink);
+}
+
+.wr-button--secondary {
+  background: var(--wr-surface);
+  color: var(--wr-text);
+  border-color: var(--wr-border);
+}
+
+.wr-button--ghost {
+  background: transparent;
+  color: var(--wr-accent);
+}
+
+.wr-button--danger {
+  background: var(--wr-danger);
+  color: #fff;
+}
+
+.wr-button:focus-visible,
+.wr-field input:focus-visible,
+.wr-field select:focus-visible,
+.wr-field textarea:focus-visible {
+  outline: 3px solid var(--wr-accent-soft);
+  outline-offset: 2px;
+}
+
+/* Form */
+
+.wr-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.wr-field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.wr-field label,
+.wr-field__label {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.wr-field__hint {
+  color: var(--wr-muted);
+  font-size: 0.85rem;
+}
+
+.wr-field input,
+.wr-field select,
+.wr-field textarea {
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--wr-border);
+  border-radius: var(--wr-radius-sm);
+  background: var(--wr-surface);
+  color: var(--wr-text);
+  width: 100%;
+}
+
+.wr-field textarea {
+  min-height: 6rem;
+  resize: vertical;
+}
+
+/* Modal (native dialog; opened by the small script in the demo) */
+
+.wr-modal {
+  border: 0;
+  border-radius: var(--wr-radius);
+  padding: 0;
+  max-width: min(480px, calc(100vw - 2rem));
+  background: var(--wr-surface);
+  color: var(--wr-text);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+
+.wr-modal::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.wr-modal__body {
+  padding: 1.5rem;
+}
+
+.wr-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0 1.5rem 1.5rem;
+}
+
+/* Pricing */
+
+.wr-pricing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.wr-price {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.wr-price--featured {
+  border-color: var(--wr-accent);
+  box-shadow: 0 0 0 2px var(--wr-accent-soft), var(--wr-shadow);
+}
+
+.wr-price__amount {
+  font-size: 2.2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.wr-price__list {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--wr-muted);
+  flex: 1;
+}
+
+/* Toast */
+
+.wr-toasts {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  display: grid;
+  gap: 0.5rem;
+  z-index: 1000;
+}
+
+.wr-toast {
+  min-width: 260px;
+  padding: 0.85rem 1rem;
+  border-radius: var(--wr-radius-sm);
+  background: var(--wr-surface);
+  border: 1px solid var(--wr-border);
+  box-shadow: var(--wr-shadow);
+  border-left: 4px solid var(--wr-accent);
+}
+
+.wr-toast--success {
+  border-left-color: var(--wr-success);
+}
+
+.wr-toast--danger {
+  border-left-color: var(--wr-danger);
+}
+
+/* Responsive: the drawer becomes a panel behind the menu button */
+
+@media (max-width: 800px) {
+  .wr-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .wr-menu-button {
+    display: inline-flex;
+    margin-bottom: 1rem;
+  }
+
+  .wr-drawer {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 260px;
+    z-index: 900;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: var(--wr-shadow);
+  }
+
+  .wr-drawer-toggle:checked ~ .wr-layout .wr-drawer {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-drawer {
+    transition: none;
+  }
+}

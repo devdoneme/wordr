@@ -416,6 +416,9 @@ impl Site {
                 .unwrap_or_default(),
             noindex: !post.is_public() || !field(seo::NOINDEX).await?.is_empty(),
             published: (post.post_type == "post").then(|| (post.date.clone(), post.date.clone(), view.author.clone())),
+            website: false,
+            product: Some((field(seo::PRICE).await?, field(seo::CURRENCY).await?)).filter(|_| post.password.is_empty()),
+            alternates: seo::alternates(&field(seo::TRANSLATIONS).await?),
         };
         let page = Page {
             counted: true,
@@ -569,6 +572,7 @@ pub async fn home(session: Session, Query(query): Query<HomeQuery>) -> laravel::
                 written
             },
             url: seo::absolute(&options::get_or("home", "").await?, "/"),
+            website: true,
             ..seo::Head::default()
         }),
         ..Page::default()

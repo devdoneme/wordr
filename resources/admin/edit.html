@@ -19,6 +19,9 @@
         <label>Focus keyword<input class="wide" name="seo_keyword" value="{{ seo.keyword }}"></label>
         <label>SEO title<input class="wide" name="seo_title" value="{{ seo.title }}" maxlength="300" placeholder="The post title is used when empty"></label>
         <label>Meta description<textarea class="wide" name="seo_description" rows="2" maxlength="300" placeholder="The excerpt is used when empty">{{ seo.description }}</textarea></label>
+        <label>Price <small>(optional, adds Product data)</small><input name="seo_price" value="{{ seo.price }}" maxlength="20" placeholder="19.90"></label>
+        <label>Currency<input name="seo_currency" value="{{ seo.currency }}" maxlength="3" placeholder="USD"></label>
+        <label>Translations <small>(one per line: language code, then address)</small><textarea class="wide" name="seo_translations" rows="3" maxlength="2000" placeholder="vi https://example.com/vi/post">{{ seo.translations }}</textarea></label>
         <label class="check"><input type="checkbox" name="seo_noindex" value="1" {% if seo.noindex %}checked{% endif %}> Hide this entry from search engines</label>
         <ul class="seo-checks" id="seo-checks">{% for c in report.checks if report %}<li class="{{ "ok" if c.ok else "no" }}">{{ c.message }}</li>{% endfor %}</ul>
         <div><button type="button" class="secondary" id="seo-run" formaction="/wordr-admin/seo/check">Check SEO</button></div>

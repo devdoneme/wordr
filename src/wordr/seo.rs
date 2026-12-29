@@ -4,12 +4,16 @@
 use serde::Serialize;
 use serde_json::json;
 
-use super::{format, options};
+use super::{format, i18n, options};
 
 pub const TITLE: &str = "_seo_title";
 pub const DESCRIPTION: &str = "_seo_description";
 pub const KEYWORD: &str = "_seo_keyword";
 pub const NOINDEX: &str = "_seo_noindex";
+pub const PRICE: &str = "_seo_price";
+pub const CURRENCY: &str = "_seo_currency";
+/// One translation per line: a language code and its address.
+pub const TRANSLATIONS: &str = "_seo_translations";
 
 const TITLE_LENGTH: std::ops::RangeInclusive<usize> = 30..=60;
 const DESCRIPTION_LENGTH: std::ops::RangeInclusive<usize> = 70..=160;
@@ -200,6 +204,25 @@ pub struct Head {
     pub noindex: bool,
     /// Publication and change dates, for articles.
     pub published: Option<(String, String, String)>,
+    /// The home page: describes the site itself (WebSite, Organization).
+    pub website: bool,
+    /// A product's price and currency; it gets Product data when the price is set.
+    pub product: Option<(String, String)>,
+    /// Translations of this page, as (language, address).
+    pub alternates: Vec<(String, String)>,
+}
+
+/// Parses "language address" lines. Lines with an unsafe language code or a non-web address are dropped.
+pub fn alternates(text: &str) -> Vec<(String, String)> {
+    text.lines()
+        .filter_map(|line| {
+            let (language, url) = line.trim().split_once(' ')?;
+            let (language, url) = (language.trim(), url.trim());
+            let safe_language = !language.is_empty() && language.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+            (safe_language && (url.starts_with("https://") || url.starts_with("http://")))
+                .then(|| (language.to_owned(), url.to_owned()))
+        })
+        .collect()
 }
 
 /// Addresses in the head are absolute.
@@ -276,13 +299,72 @@ pub async fn head(page: Head) -> laravel::Result<String> {
     );
     head.push_str(&format!("<link rel=\"canonical\" href=\"{}\">\n", escape(&page.url)));
 
+    // The site has one language, declared to search engines; x-default names the same address.
+    let language = i18n::html_lang(i18n::current().await?).to_owned();
+    head.push_str(&format!(
+        "<link rel=\"alternate\" hreflang=\"{0}\" href=\"{1}\">\n<link rel=\"alternate\" hreflang=\"x-default\" href=\"{1}\">\n",
+        escape(&language),
+        escape(&page.url)
+    ));
+    for (translation, url) in &page.alternates {
+        head.push_str(&format!(
+            "<link rel=\"alternate\" hreflang=\"{}\" href=\"{}\">\n",
+            escape(translation),
+            escape(url)
+        ));
+    }
+
+    let home = absolute(&options::get_or("home", "").await?, "/");
+    let site_name = options::get_or("blogname", "").await?;
+    let mut blocks = Vec::new();
+
+    if page.website {
+        blocks.push(json!({
+            "@context": "https://schema.org", "@graph": [
+                {
+                    "@type": "WebSite", "@id": format!("{home}#website"), "url": home, "name": site_name,
+                    "inLanguage": language,
+                    "potentialAction": {
+                        "@type": "SearchAction",
+                        "target": { "@type": "EntryPoint", "urlTemplate": format!("{home}/?s={{search_term_string}}") },
+                        "query-input": "required name=search_term_string",
+                    },
+                },
+                { "@type": "Organization", "@id": format!("{home}#organization"), "url": home, "name": site_name },
+            ],
+        }));
+    }
+
     if let Some((published, modified, author)) = page.published {
-        let data = json!({
+        blocks.push(json!({
             "@context": "https://schema.org", "@type": "Article",
             "headline": page.title, "description": page.description, "mainEntityOfPage": page.url,
             "datePublished": published.replace(' ', "T"), "dateModified": modified.replace(' ', "T"),
             "author": { "@type": "Person", "name": author },
-        });
+        }));
+    }
+
+    if let Some((price, currency)) = &page.product {
+        if !price.is_empty() && !currency.is_empty() {
+            blocks.push(json!({
+                "@context": "https://schema.org", "@type": "Product",
+                "name": page.title, "description": page.description, "url": page.url,
+                "offers": { "@type": "Offer", "price": price, "priceCurrency": currency, "url": page.url },
+            }));
+        }
+    }
+
+    if !page.website {
+        blocks.push(json!({
+            "@context": "https://schema.org", "@type": "BreadcrumbList",
+            "itemListElement": [
+                { "@type": "ListItem", "position": 1, "name": site_name, "item": home },
+                { "@type": "ListItem", "position": 2, "name": page.title, "item": page.url },
+            ],
+        }));
+    }
+
+    for data in blocks {
         // Without `<` nothing can close the script element.
         head.push_str(&format!(
             "<script type=\"application/ld+json\">{}</script>\n",
@@ -296,6 +378,17 @@ pub async fn head(page: Head) -> laravel::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn translations_keep_only_safe_lines() {
+        assert_eq!(
+            alternates("vi https://example.com/vi/a\nbad line\n<x> https://e.com\nfr javascript:alert(1)\nen-GB http://e.com/en"),
+            vec![
+                ("vi".to_owned(), "https://example.com/vi/a".to_owned()),
+                ("en-GB".to_owned(), "http://e.com/en".to_owned()),
+            ]
+        );
+    }
 
     #[test]
     fn a_thorough_entry_scores_well() {
